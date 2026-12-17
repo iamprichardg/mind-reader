@@ -1,0 +1,303 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Mind reader</title>
+<meta name="claude:search" content="A webcam app that learns what you are thinking from your facial expressions. You look at things, tell it what you think, and it trains a small on-device model, then tries to guess your reaction to new things. Like a face-reading recommendation algorithm.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Red+Hat+Display:wght@500;700&family=Red+Hat+Text:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#eef1f7,#070f26);--ink:light-dark(#0b1f4b,#e8ecf7);--panel:light-dark(#fff,#0f1d40);--line:light-dark(#d6dcea,#22305a);--muted:light-dark(#566389,#9aa6c8);--band:#0b1f4b;--acc:#e0115f;--ok:#0f8a5f}
+*{box-sizing:border-box;min-width:0}[hidden]{display:none!important}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.5 "Red Hat Text",system-ui,sans-serif;overflow-x:clip}
+header{background:var(--band);color:#fff;padding:18px max(5vw,16px);display:flex;flex-wrap:wrap;gap:8px 20px;align-items:baseline;justify-content:space-between}
+h1{font:700 clamp(28px,4vw,44px)/1.05 "Red Hat Display",sans-serif;margin:0}
+#status{color:#c5cde6;font-size:14px}
+main{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:20px;padding:20px max(5vw,16px) 40px;max-width:1300px;margin:0 auto}
+@media(max-width:860px){main{grid-template-columns:minmax(0,1fr);gap:14px}
+  #camP{display:contents}#camP>*{order:3;margin:0}
+  .stage{order:1!important;position:sticky!important;top:0;z-index:5;aspect-ratio:auto;width:100%;height:34vh;box-shadow:0 8px 20px #0005}
+  .side{order:2}.card{aspect-ratio:auto;min-height:110px}#cardTxt{font-size:26px}
+  #camP>.live,#camP>.learn,#camP>.raw{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:16px}}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:16px}
+h2,h3{font:700 18px/1.2 "Red Hat Display",sans-serif;margin:0 0 10px}
+.stage{position:relative;aspect-ratio:4/3;background:#050b1d;border-radius:12px;overflow:hidden}
+video,#ov{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;transform:scaleX(-1)}
+#camMsg{position:absolute;inset:0;display:grid;place-items:center;text-align:center;color:#c5cde6;padding:20px;gap:12px;align-content:center}
+button,input,textarea{font:inherit;font-size:16px}
+button{min-height:44px;padding:8px 16px;border-radius:10px;border:1px solid var(--line);background:var(--panel);color:var(--ink);cursor:pointer;font-weight:600}
+button:focus-visible,input:focus-visible,textarea:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+button.pri{background:var(--acc);border-color:var(--acc);color:#fff}
+button:disabled{opacity:.45;cursor:default}
+.live{margin-top:16px}
+#guess{font:700 clamp(26px,3.6vw,40px)/1.1 "Red Hat Display",sans-serif;color:var(--acc);margin-bottom:10px;min-height:1.1em}
+.bar{display:grid;grid-template-columns:8.5em minmax(0,1fr) 3em;gap:10px;align-items:center;font-size:14px;margin:5px 0}
+.bar span:first-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.track{height:12px;background:light-dark(#e4e8f2,#1a2850);border-radius:6px;overflow:hidden}
+.fill{height:100%;background:var(--ink);border-radius:6px;transition:width .15s}
+.top .fill{background:var(--acc)}
+.bar b{text-align:right;font-weight:600}
+.learn{margin-top:16px}#lrnTxt{font-size:15px;color:var(--ink)}#lrnTxt b{font:700 28px/1 "Red Hat Display",sans-serif;color:var(--acc)}
+#lrnDots{display:flex;flex-wrap:wrap;gap:4px;margin-top:8px}#lrnDots i{width:14px;height:14px;border-radius:3px;background:light-dark(#d6dcea,#2a3966)}#lrnDots i.h{background:var(--ok)}
+.auto{display:flex;align-items:center;gap:10px;margin:0 0 10px;padding:10px 12px;border-radius:10px;background:light-dark(#fbe7ef,#3a1530);font-weight:600}
+.auto input{width:22px;height:22px;accent-color:var(--acc)}
+.raw{margin-top:16px}.raw .fill{background:var(--muted)}
+.side{display:flex;flex-direction:column;gap:16px}
+.tabs{display:flex;gap:8px}.tabs button{flex:1}
+.tabs button.on{background:var(--band);color:#fff;border-color:var(--band)}
+.card{aspect-ratio:16/9;border-radius:12px;background:var(--band);color:#fff;display:grid;place-items:center;text-align:center;padding:20px;overflow:hidden;position:relative}
+#cardTxt{font:700 clamp(26px,4vw,42px)/1.1 "Red Hat Display",sans-serif}
+#cardImg{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;background:#050b1d}
+.row{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.row>*{flex:1 1 auto}
+.hint{color:var(--muted);font-size:14px;margin:0 0 10px}
+#labels{display:grid;gap:8px}
+.lab{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px}
+.lab .rec{position:relative;overflow:hidden;text-align:left;display:flex;justify-content:space-between;gap:10px}
+.lab .rec i{font-style:normal;color:var(--muted);font-weight:500;font-size:14px}
+.lab .rec .prog{position:absolute;left:0;bottom:0;height:4px;background:var(--acc);width:0}
+.lab .rec.going{border-color:var(--acc)}
+.lab .del{padding:8px 12px;color:var(--muted)}
+form{display:flex;gap:8px;margin-top:10px}form input{flex:1;min-height:44px;padding:8px 12px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink)}
+#gBig{font:700 clamp(24px,3.4vw,34px)/1.15 "Red Hat Display",sans-serif;margin:6px 0 4px;color:var(--acc)}
+#gStatus{margin:0;color:var(--muted)}
+#fix{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+#fix button.yes{background:var(--ok);border-color:var(--ok);color:#fff}
+textarea{width:100%;min-height:120px;padding:10px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink)}
+details summary{cursor:pointer;font-weight:600;min-height:32px}
+.drop{border:2px dashed var(--line);border-radius:10px;padding:14px;text-align:center;color:var(--muted);margin-top:8px;font-size:14px}
+.drop.over{border-color:var(--acc)}
+.small{font-size:13px;color:var(--muted)}
+.camstate{display:inline-flex;align-items:center;gap:8px;font-weight:600;font-size:14px;padding:6px 12px;border-radius:99px;background:#22305a;color:#c5cde6}
+.camstate i{width:10px;height:10px;border-radius:50%;background:#7d88a8}
+.camstate.on{background:var(--acc);color:#fff}.camstate.on i{background:#fff;animation:pulse 1.2s infinite}
+.hd{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center}
+#onBadge{position:absolute;top:12px;left:12px;z-index:2}
+.stage.on{box-shadow:0 0 0 4px var(--acc)}
+@keyframes pulse{50%{opacity:.25}}
+@media(prefers-reduced-motion:reduce){.fill{transition:none}.camstate.on i{animation:none}}
+</style></head><body>
+<header><h1>Mind reader</h1><div class="hd"><span class="camstate" id="hdCam"><i></i><span>Camera off</span></span><span id="status">Ready</span><button id="stop" hidden>Turn camera off</button></div></header>
+<main>
+<section class="panel" id="camP">
+  <div class="stage" id="stage"><span class="camstate on" id="onBadge" hidden><i></i><span>Camera on</span></span><video id="v" autoplay muted playsinline></video><canvas id="ov"></canvas>
+    <div id="camMsg"><div>It watches your face, never sends it anywhere. Everything runs in this browser.</div><button class="pri" id="start">Start camera</button></div>
+  </div>
+  <div class="live"><h3>I think you're thinking</h3><div id="guess">Teach me first</div><div id="bars"></div></div>
+  <div class="learn"><h3>How well it's learning</h3><div id="lrnTxt" class="small">No guesses yet. Use Guess mode and it scores itself.</div><div id="lrnDots"></div></div>
+  <div class="raw"><h3>What your face is doing</h3><div id="raw"></div></div>
+</section>
+<section class="side">
+  <div class="tabs"><button id="tTeach" class="on">Teach</button><button id="tGuess">Guess</button></div>
+  <div class="panel">
+    <div class="card"><div id="cardTxt">Pizza</div><img id="cardImg" alt="" hidden></div>
+    <div class="row"><button id="prev">Previous</button><button id="next">Next thing</button></div>
+  </div>
+  <div class="panel" id="teachP">
+    <h2>Teach</h2>
+    <p class="hint">Look at the thing, think about it, then tap what you're really thinking. It records 2 seconds of your face. Keys 1 to 9 work too. Aim for 3 or more recordings per thought, on different things.</p>
+    <div id="labels"></div>
+    <form id="addF"><input id="newL" placeholder="Add a thought, like 'I want it'" maxlength="40"><button>Add</button></form>
+  </div>
+  <div class="panel" id="guessP" hidden>
+    <h2>Guess</h2>
+    <p id="gStatus">Look at the card and think about it.</p>
+    <div id="gBig"></div>
+    <div id="fix"></div>
+    <label class="auto" id="voiceL" hidden><input type="checkbox" id="voiceT"> Answer by voice (say the number)</label>
+    <p class="small">Your answer teaches it. Every round becomes new training data. You can also press the number keys.</p>
+  </div>
+  <div class="panel">
+    <details><summary>Things to look at</summary>
+      <p class="hint">One per line. Or drop in your own pictures.</p>
+      <textarea id="itemsTa"></textarea>
+      <div class="drop" id="drop">Drop images here, or <label><u>pick files</u><input type="file" id="imgIn" accept="image/*" multiple hidden></label></div>
+      <div class="row"><button id="saveItems">Use this list</button></div>
+    </details>
+  </div>
+  <div class="panel">
+    <h3>Your model</h3>
+    <div id="stats" class="small"></div>
+    <div class="row"><button id="numB" class="pri">Numbers 0 to 9 experiment</button></div>
+    <div id="numC" class="row" hidden><span class="small" style="flex-basis:100%">This replaces your thoughts and recordings with the numbers 0 to 9. Export first if you want to keep them.</span><button class="pri" id="numY">Start numbers</button><button id="numN">Cancel</button></div>
+    <div class="row"><button id="exp">Export</button><label class="row" style="margin:0"><button type="button" id="impB">Import</button><input type="file" id="impIn" accept=".json" hidden></label><button id="reset">Reset</button></div>
+    <div id="resetC" class="row" hidden><span class="small" style="flex-basis:100%">Delete all recordings?</span><button class="pri" id="resetY">Yes, delete</button><button id="resetN">Keep</button></div>
+  </div>
+</section>
+</main>
+<script src="https://cdn.jsdelivr.net/npm/@vladmandic/face-api@1.7.13/dist/face-api.js"></script>
+<script>
+{
+const $=id=>document.getElementById(id);
+const EX=['neutral','happy','sad','angry','fearful','disgusted','surprised'];
+const MURL='https://cdn.jsdelivr.net/npm/@vladmandic/face-api@1.7.13/model/';
+const KEY='mindreader-v1';
+const DEF_ITEMS=['Pizza','Monday morning alarm','Beach party','Spiders','Puppies','Doing taxes','Live concert','Broccoli','Rollercoaster','Your ex texting you','Free drinks','Gym at 6am','Road trip','Dentist','Fresh croissant','Traffic jam'];
+let S={labels:[{id:1,name:'Like it'},{id:2,name:"Don't like it"},{id:3,name:'Meh'}],samples:[],items:DEF_ITEMS.slice(),nid:4};
+try{const s=JSON.parse(localStorage.getItem(KEY));if(s&&s.labels)S=s}catch(e){}
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){$('status').textContent='Could not save in this browser, use Export'}};
+let imgs=[],idx=0,mode='teach',running=false,recording=null,trial=null,recent=[],stats=null,opts;
+const deck=()=>[...S.items.map(v=>({t:'txt',v})),...imgs.map(v=>({t:'img',v}))];
+
+// ---- card ----
+function showCard(){const d=deck();if(!d.length)return;idx=(idx+d.length)%d.length;const c=d[idx];
+  $('cardImg').hidden=c.t!=='img';if(c.t==='img')$('cardImg').src=c.v;$('cardTxt').textContent=c.t==='txt'?c.v:'';
+  if(mode==='guess')startTrial();}
+$('next').onclick=()=>{idx++;showCard()};$('prev').onclick=()=>{idx--;showCard()};
+
+// ---- features ----
+const avg=a=>({x:a.reduce((s,p)=>s+p.x,0)/a.length,y:a.reduce((s,p)=>s+p.y,0)/a.length});
+function feat(det){
+  const ex=EX.map(k=>det.expressions[k]);
+  const p=det.landmarks.positions,le=avg(p.slice(36,42)),re=avg(p.slice(42,48));
+  const d=Math.hypot(re.x-le.x,re.y-le.y)||1,a=Math.atan2(re.y-le.y,re.x-le.x),c=Math.cos(a),s=Math.sin(a),cx=(le.x+re.x)/2,cy=(le.y+re.y)/2;
+  const g=[];for(const q of p){const x=q.x-cx,y=q.y-cy;g.push((x*c+y*s)/d,(-x*s+y*c)/d)}
+  return [...ex,...g].map(v=>Math.round(v*1000)/1000);
+}
+function prep(){
+  const n=S.samples.length;if(!n){stats=null;return}
+  const D=S.samples[0].f.length,m=new Array(D).fill(0),sd=new Array(D).fill(0);
+  for(const s of S.samples)s.f.forEach((v,i)=>m[i]+=v/n);
+  for(const s of S.samples)s.f.forEach((v,i)=>sd[i]+=(v-m[i])**2/n);
+  stats={m,sd:sd.map(v=>Math.sqrt(v)+0.02)};
+  stats.X=S.samples.map(s=>z(s.f));stats.y=S.samples.map(s=>s.id);
+}
+function z(f){return f.map((v,i)=>(v-stats.m[i])/stats.sd[i]*(i<7?4:1))}
+function ready(){const ids=new Set(S.samples.map(s=>s.id));return S.labels.filter(l=>ids.has(l.id)).length>=2}
+function predict(f){
+  if(!stats||!ready())return null;
+  const q=z(f),ds=stats.X.map((x,j)=>{let d=0;for(let i=0;i<q.length;i++)d+=(q[i]-x[i])**2;return [Math.sqrt(d/q.length),stats.y[j]]}).sort((a,b)=>a[0]-b[0]);
+  const k=Math.min(9,ds.length),sc={};S.labels.forEach(l=>sc[l.id]=0);
+  for(let i=0;i<k;i++)sc[ds[i][1]]=(sc[ds[i][1]]||0)+1/(ds[i][0]+0.3);
+  const t=Object.values(sc).reduce((a,b)=>a+b,0)||1;for(const id in sc)sc[id]/=t;return sc;
+}
+const sumScores=list=>{const o={};S.labels.forEach(l=>o[l.id]=0);for(const s of list)for(const id in s)o[id]=(o[id]||0)+s[id]/list.length;return o};
+
+// ---- rendering ----
+function bars(el,rows,top){el.innerHTML=rows.map(()=>'<div class="bar"><span></span><div class="track"><div class="fill"></div></div><b></b></div>').join('');
+  [...el.children].forEach((r,i)=>{r.children[0].textContent=rows[i][0];r.children[1].firstChild.style.width=Math.round(rows[i][1]*100)+'%';r.children[2].textContent=Math.round(rows[i][1]*100)+'%';if(i===top)r.classList.add('top')})}
+function showLive(){
+  if(!ready()){$('guess').textContent='Teach me first';$('bars').innerHTML='<p class="small">Record at least two different thoughts and I start guessing.</p>';return}
+  if(!recent.length)return;const sc=sumScores(recent);
+  const rows=S.labels.map(l=>[l.name,sc[l.id]||0]);let ti=0;rows.forEach((r,i)=>{if(r[1]>rows[ti][1])ti=i});
+  $('guess').textContent=rows[ti][1]>0.45?rows[ti][0]:rows[ti][0]+'?';bars($('bars'),rows,ti);
+}
+function renderLabels(){
+  const cnt={};S.samples.forEach(s=>cnt[s.id]=(cnt[s.id]||0)+1);const rec={};(S.recs||[]).forEach(r=>rec[r]=(rec[r]||0)+1);
+  $('labels').innerHTML=S.labels.map(()=>'<div class="lab"><button class="rec"><span></span><i></i><div class="prog"></div></button><button class="del" aria-label="Delete thought">Delete</button></div>').join('');
+  [...$('labels').children].forEach((el,i)=>{const l=S.labels[i],b=el.children[0];
+    b.children[0].textContent=(i<9?(i+1)+'. ':'')+l.name;b.children[1].textContent=(rec[l.id]||0)+' rec · '+(cnt[l.id]||0)+' frames';
+    b.onclick=()=>record(l.id,b);el.children[1].onclick=()=>{S.labels.splice(i,1);S.samples=S.samples.filter(s=>s.id!==l.id);S.recs=(S.recs||[]).filter(r=>r!==l.id);commit()}});
+  const n=(S.recs||[]).length;$('stats').textContent=S.labels.length+' thoughts, '+n+' recordings, '+S.samples.length+' face frames. Saved in this browser.';
+}
+function commit(){prep();save();renderLabels();recent=[];showLive();if(mode==='guess')renderFix()}
+
+// ---- teach ----
+function record(id,btn){
+  if(!running){$('status').textContent='Start the camera first';return}
+  if(recording)return;recording={id,frames:[]};btn.classList.add('going');const p=btn.querySelector('.prog'),t0=performance.now();
+  const tick=()=>{const k=Math.min(1,(performance.now()-t0)/2000);p.style.width=k*100+'%';
+    if(k<1)return requestAnimationFrame(tick);
+    const r=recording;recording=null;btn.classList.remove('going');
+    if(r.frames.length<3){$('status').textContent='Could not see your face, try again';renderLabels();return}
+    r.frames.forEach(f=>S.samples.push({id:r.id,f}));(S.recs=S.recs||[]).push(r.id);commit();
+    $('status').textContent='Learned '+r.frames.length+' frames';idx++;showCard();};
+  requestAnimationFrame(tick);
+}
+$('addF').onsubmit=e=>{e.preventDefault();const v=$('newL').value.trim();if(!v)return;S.labels.push({id:S.nid++,name:v});$('newL').value='';commit()};
+addEventListener('keydown',e=>{if(mode!=='teach'||e.target.matches('input,textarea'))return;let i=S.labels.findIndex(l=>l.name===e.key);if(i<0&&/^[1-9]$/.test(e.key))i=+e.key-1;if(S.labels[i]){const b=$('labels').children[i].children[0];record(S.labels[i].id,b)}});
+
+// ---- guess ----
+function setMode(m){mode=m;$('tTeach').classList.toggle('on',m==='teach');$('tGuess').classList.toggle('on',m==='guess');$('teachP').hidden=m!=='teach';$('guessP').hidden=m!=='guess';trial=null;if(m==='guess'){idx++;showCard()}}
+$('tTeach').onclick=()=>setMode('teach');$('tGuess').onclick=()=>setMode('guess');
+function startTrial(){
+  $('gBig').textContent='';$('fix').innerHTML='';
+  if(!running){$('gStatus').textContent='Start the camera first.';return}
+  const my=trial={frames:[],scores:[],collecting:false,done:false,guess:null};
+  let left=4;$('gStatus').textContent='Think about it… 4';
+  const cd=setInterval(()=>{if(trial!==my||--left<=0)return clearInterval(cd);$('gStatus').textContent='Think about it… '+left},1000);
+  setTimeout(()=>{if(trial===my)my.collecting=true},800);
+  setTimeout(()=>{if(trial!==my)return;my.collecting=false;my.done=true;
+    if(my.frames.length<3){$('gStatus').textContent='I could not see your face. Trying again…';trial=null;setTimeout(()=>{if(mode==='guess'&&!trial)startTrial()},1500);return}
+    if(my.scores.length){const sc=sumScores(my.scores);let best=S.labels[0];S.labels.forEach(l=>{if(sc[l.id]>sc[best.id])best=l});
+      my.guess=best.id;$('gStatus').textContent='My guess:';$('gBig').textContent=best.name+' ('+Math.round(sc[best.id]*100)+'% sure)'}
+    else{$('gStatus').textContent='Not enough data to guess yet.';$('gBig').textContent='Which one was it?'}
+    renderFix()},4000);
+}
+function renderFix(){const t=trial;if(!t||!t.done){$('fix').innerHTML='';return}
+  $('fix').innerHTML=S.labels.map(()=>'<button></button>').join('');
+  [...$('fix').children].forEach((b,i)=>{const l=S.labels[i];b.textContent=(l.id===t.guess?'Yes, ':'')+l.name;if(l.id===t.guess)b.className='yes';b.onclick=()=>answer(l.id)});}
+function answer(id){const t=trial;if(!t||!t.done)return;t.frames.forEach(f=>S.samples.push({id,f}));(S.recs=S.recs||[]).push(id);
+  if(t.guess!=null){(S.hist=S.hist||[]).push(id===t.guess?1:0)}
+  const name=(S.labels.find(l=>l.id===id)||{}).name;trial=null;commit();renderLearn();
+  $('gStatus').textContent='Got it: '+name+'. Learning… next round';$('gBig').textContent=t.guess==null?'':(id===t.guess?'I got it right':'I missed that one');$('fix').innerHTML='';
+  setTimeout(()=>{if(mode==='guess'&&!trial){idx++;showCard()}},1400)}
+function renderLearn(){const h=S.hist||[];if(!h.length)return;const last=h.slice(-10),r=last.reduce((a,b)=>a+b,0),ch=Math.round(100/Math.max(2,S.labels.length));
+  $('lrnTxt').innerHTML='<b></b> right in the last <span></span> guesses. Pure luck would be about <span></span>.';
+  const sp=$('lrnTxt').querySelectorAll('b,span');sp[0].textContent=Math.round(r/last.length*100)+'%';sp[1].textContent=last.length;sp[2].textContent=ch+'%';
+  $('lrnDots').innerHTML=h.slice(-60).map(v=>v?'<i class="h"></i>':'<i></i>').join('')}
+const answerKey=k=>{if(!trial||!trial.done)return false;const l=S.labels.find(l=>l.name.trim().toLowerCase()===k)||(/^[1-9]$/.test(k)&&!S.labels.some(l=>/^\d$/.test(l.name))?S.labels[+k-1]:null);if(l){answer(l.id);return true}return false};
+addEventListener('keydown',e=>{if(mode==='guess'&&!e.target.matches('input,textarea'))answerKey(e.key)});
+// voice answers (Chrome speech recognition, if the browser offers it)
+const SR=window.SpeechRecognition||window.webkitSpeechRecognition;let rec=null;
+const WORDS={zero:'0',one:'1',won:'1',two:'2',to:'2',too:'2',three:'3',four:'4',for:'4',five:'5',six:'6',seven:'7',eight:'8',nine:'9'};
+if(SR){$('voiceL').hidden=false;$('voiceT').onchange=e=>{if(e.target.checked){try{rec=new SR();rec.continuous=true;rec.interimResults=false;rec.lang='en-US';
+  rec.onresult=ev=>{const txt=ev.results[ev.results.length-1][0].transcript.toLowerCase().trim();
+    for(const w of txt.split(/\s+/).reverse()){const k=WORDS[w]||w;if(answerKey(k))break}
+    $('status').textContent='Heard: '+txt};
+  rec.onend=()=>{if($('voiceT').checked)try{rec.start()}catch(_){}};rec.start()}catch(err){$('status').textContent='Voice not available: '+err.message;e.target.checked=false}}
+  else{try{rec&&rec.stop()}catch(_){}rec=null}}}
+$('numB').onclick=()=>$('numC').hidden=false;$('numN').onclick=()=>$('numC').hidden=true;
+$('numY').onclick=()=>{S={labels:'0123456789'.split('').map((n,i)=>({id:i+1,name:n})),samples:[],recs:[],hist:[],items:['Think of a number from 0 to 9'],nid:11};
+  $('itemsTa').value=S.items.join('\n');$('numC').hidden=true;$('lrnDots').innerHTML='';$('lrnTxt').textContent='No guesses yet.';commit();idx=0;setMode('guess')};
+
+// ---- camera loop ----
+function draw(det){const c=$('ov'),v=$('v');c.width=v.videoWidth;c.height=v.videoHeight;const x=c.getContext('2d');x.clearRect(0,0,c.width,c.height);
+  if(!det)return;x.fillStyle='#e0115f';for(const p of det.landmarks.positions){x.beginPath();x.arc(p.x,p.y,2.2,0,7);x.fill()}}
+async function loop(){
+  if(!running)return;
+  try{const det=await faceapi.detectSingleFace($('v'),opts).withFaceLandmarks().withFaceExpressions();draw(det);
+    if(det){const f=feat(det);if(recording)recording.frames.push(f);const p=predict(f);
+      if(trial&&trial.collecting){trial.frames.push(f);if(p)trial.scores.push(p)}
+      if(p){recent.push(p);if(recent.length>8)recent.shift()}showLive();
+      bars($('raw'),EX.map(k=>[k,det.expressions[k]]),-1);$('status').textContent=recording?'Recording…':'Face found';
+    }else $('status').textContent='No face in view';
+  }catch(e){$('status').textContent='Detection error: '+e.message}
+  setTimeout(loop,50);
+}
+$('start').onclick=async()=>{
+  const b=$('start');b.disabled=true;
+  try{
+    if(!window.faceapi)throw new Error('face library did not load (check internet)');
+    $('status').textContent='Loading face models…';
+    await faceapi.nets.tinyFaceDetector.loadFromUri(MURL);await faceapi.nets.faceLandmark68Net.loadFromUri(MURL);await faceapi.nets.faceExpressionNet.loadFromUri(MURL);
+    opts=new faceapi.TinyFaceDetectorOptions({inputSize:320,scoreThreshold:0.45});
+    $('status').textContent='Asking for camera…';
+    const st=await navigator.mediaDevices.getUserMedia({video:{width:640,height:480,facingMode:'user'},audio:false});
+    $('v').srcObject=st;await $('v').play();$('camMsg').hidden=true;running=true;camUI(true);loop();if(mode==='guess')startTrial();
+    st.getVideoTracks()[0].onended=()=>stopCam();
+  }catch(e){b.disabled=false;$('status').textContent='Could not start: '+e.message}
+};
+function camUI(on){$('hdCam').classList.toggle('on',on);$('hdCam').lastChild.textContent=on?'Camera on':'Camera off';$('onBadge').hidden=!on;$('stage').classList.toggle('on',on);$('stop').hidden=!on;document.title=(on?'● ':'')+'Mind reader'}
+function stopCam(){running=false;recording=null;trial=null;const st=$('v').srcObject;if(st)st.getTracks().forEach(t=>t.stop());$('v').srcObject=null;
+  const c=$('ov');c.getContext('2d').clearRect(0,0,c.width,c.height);$('camMsg').hidden=false;$('start').disabled=false;camUI(false);$('status').textContent='Camera is off';}
+$('stop').onclick=stopCam;
+
+// ---- items ----
+$('itemsTa').value=S.items.join('\n');
+$('saveItems').onclick=()=>{S.items=$('itemsTa').value.split('\n').map(s=>s.trim()).filter(Boolean);save();idx=0;showCard()};
+const addImgs=files=>{for(const f of files)if(f.type.startsWith('image/'))imgs.push(URL.createObjectURL(f));idx=S.items.length;showCard();$('status').textContent=imgs.length+' pictures added (not saved after reload)'};
+$('imgIn').onchange=e=>addImgs(e.target.files);
+const dr=$('drop');dr.ondragover=e=>{e.preventDefault();dr.classList.add('over')};dr.ondragleave=()=>dr.classList.remove('over');
+dr.ondrop=e=>{e.preventDefault();dr.classList.remove('over');addImgs(e.dataTransfer.files)};
+
+// ---- model tools ----
+$('exp').onclick=()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(S)],{type:'application/json'}));a.download='mind-reader-model.json';a.click()};
+$('impB').onclick=()=>$('impIn').click();
+$('impIn').onchange=async e=>{try{const s=JSON.parse(await e.target.files[0].text());if(!s.labels||!s.samples)throw 0;S=s;$('itemsTa').value=S.items.join('\n');commit();$('status').textContent='Model imported'}catch(_){$('status').textContent='That file is not a Mind reader model'}};
+$('reset').onclick=()=>$('resetC').hidden=false;$('resetN').onclick=()=>$('resetC').hidden=true;
+$('resetY').onclick=()=>{S.samples=[];S.recs=[];S.hist=[];$('resetC').hidden=true;$('lrnDots').innerHTML='';$('lrnTxt').textContent='No guesses yet.';commit()};
+
+prep();renderLabels();showLive();renderLearn();showCard();
+}
+</script>
+</body></html>
