@@ -1,7 +1,8 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Mind reader">
 <title>Mind reader</title>
-<meta name="claude:search" content="A webcam app that learns what you are thinking from your facial expressions. You look at things, tell it what you think, and it trains a small on-device model, then tries to guess your reaction to new things. Like a face-reading recommendation algorithm.">
+<meta name="claude:search" content="A webcam app that learns what you are thinking from your face. Three experiments: teach it your reactions to things, have it guess a number you think of, or train a personal lie detector that learns your tells. Everything is saved on the device and runs in the browser.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Red+Hat+Display:wght@500;700&family=Red+Hat+Text:wght@400;500;600&display=swap" rel="stylesheet">
 <style>
@@ -16,8 +17,8 @@ main{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:20px;
 @media(max-width:860px){main{grid-template-columns:minmax(0,1fr);gap:14px}
   #camP{display:contents}#camP>*{order:3;margin:0}
   .stage{order:1!important;position:sticky!important;top:0;z-index:5;aspect-ratio:auto;width:100%;height:34vh;box-shadow:0 8px 20px #0005}
-  .side{order:2}.card{aspect-ratio:auto;min-height:110px}#cardTxt{font-size:26px}
-  #camP>.live,#camP>.learn,#camP>.raw{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:16px}}
+  .side{order:2}.card{aspect-ratio:auto;min-height:130px}#cardTxt{font-size:26px}
+  #camP>.live,#camP>.learn,#camP>.raw,#camP>.tells{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:16px}}
 .panel{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:16px}
 h2,h3{font:700 18px/1.2 "Red Hat Display",sans-serif;margin:0 0 10px}
 .stage{position:relative;aspect-ratio:4/3;background:#050b1d;border-radius:12px;overflow:hidden}
@@ -28,7 +29,7 @@ button{min-height:44px;padding:8px 16px;border-radius:10px;border:1px solid var(
 button:focus-visible,input:focus-visible,textarea:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
 button.pri{background:var(--acc);border-color:var(--acc);color:#fff}
 button:disabled{opacity:.45;cursor:default}
-.live{margin-top:16px}
+.live,.learn,.raw,.tells{margin-top:16px}
 #guess{font:700 clamp(26px,3.6vw,40px)/1.1 "Red Hat Display",sans-serif;color:var(--acc);margin-bottom:10px;min-height:1.1em}
 .bar{display:grid;grid-template-columns:8.5em minmax(0,1fr) 3em;gap:10px;align-items:center;font-size:14px;margin:5px 0}
 .bar span:first-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -36,17 +37,21 @@ button:disabled{opacity:.45;cursor:default}
 .fill{height:100%;background:var(--ink);border-radius:6px;transition:width .15s}
 .top .fill{background:var(--acc)}
 .bar b{text-align:right;font-weight:600}
-.learn{margin-top:16px}#lrnTxt{font-size:15px;color:var(--ink)}#lrnTxt b{font:700 28px/1 "Red Hat Display",sans-serif;color:var(--acc)}
+#lrnTxt{font-size:15px;color:var(--ink)}#lrnTxt b{font:700 28px/1 "Red Hat Display",sans-serif;color:var(--acc)}
 #lrnDots{display:flex;flex-wrap:wrap;gap:4px;margin-top:8px}#lrnDots i{width:14px;height:14px;border-radius:3px;background:light-dark(#d6dcea,#2a3966)}#lrnDots i.h{background:var(--ok)}
-.auto{display:flex;align-items:center;gap:10px;margin:0 0 10px;padding:10px 12px;border-radius:10px;background:light-dark(#fbe7ef,#3a1530);font-weight:600}
+#tellList{margin:0;padding:0;list-style:none;display:grid;gap:6px}#tellList li{padding:8px 12px;border-radius:10px;background:light-dark(#f1f3f9,#16244c)}
+.auto{display:flex;align-items:center;gap:10px;margin:10px 0 0;padding:10px 12px;border-radius:10px;background:light-dark(#fbe7ef,#3a1530);font-weight:600}
 .auto input{width:22px;height:22px;accent-color:var(--acc)}
-.raw{margin-top:16px}.raw .fill{background:var(--muted)}
+.raw .fill{background:var(--muted)}
 .side{display:flex;flex-direction:column;gap:16px}
-.tabs{display:flex;gap:8px}.tabs button{flex:1}
+.tabs{display:flex;gap:8px}.tabs button{flex:1;padding:8px 10px}
 .tabs button.on{background:var(--band);color:#fff;border-color:var(--band)}
+.exps button.on{background:var(--acc);border-color:var(--acc);color:#fff}
 .card{aspect-ratio:16/9;border-radius:12px;background:var(--band);color:#fff;display:grid;place-items:center;text-align:center;padding:20px;overflow:hidden;position:relative}
-#cardTxt{font:700 clamp(26px,4vw,42px)/1.1 "Red Hat Display",sans-serif}
+#cardTxt{font:700 clamp(24px,3.6vw,40px)/1.15 "Red Hat Display",sans-serif}
 #cardImg{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;background:#050b1d}
+.instr{position:absolute;top:10px;left:50%;transform:translateX(-50%);padding:6px 16px;border-radius:99px;font:700 18px/1.2 "Red Hat Display",sans-serif;background:#fff;color:var(--band);white-space:nowrap}
+.instr.t{background:var(--ok);color:#fff}.instr.l{background:var(--acc);color:#fff}
 .row{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
 .row>*{flex:1 1 auto}
 .hint{color:var(--muted);font-size:14px;margin:0 0 10px}
@@ -58,93 +63,144 @@ button:disabled{opacity:.45;cursor:default}
 .lab .rec.going{border-color:var(--acc)}
 .lab .del{padding:8px 12px;color:var(--muted)}
 form{display:flex;gap:8px;margin-top:10px}form input{flex:1;min-height:44px;padding:8px 12px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink)}
-#gBig{font:700 clamp(24px,3.4vw,34px)/1.15 "Red Hat Display",sans-serif;margin:6px 0 4px;color:var(--acc)}
-#gStatus{margin:0;color:var(--muted)}
-#fix{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
-#fix button.yes{background:var(--ok);border-color:var(--ok);color:#fff}
+.big{font:700 clamp(24px,3.4vw,34px)/1.15 "Red Hat Display",sans-serif;margin:6px 0 4px;color:var(--acc);min-height:1.15em}
+.msg{margin:0;color:var(--muted)}
+.btns{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}.btns button{flex:1 1 auto}
+.btns button.yes{background:var(--ok);border-color:var(--ok);color:#fff}
 textarea{width:100%;min-height:120px;padding:10px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink)}
 details summary{cursor:pointer;font-weight:600;min-height:32px}
 .drop{border:2px dashed var(--line);border-radius:10px;padding:14px;text-align:center;color:var(--muted);margin-top:8px;font-size:14px}
 .drop.over{border-color:var(--acc)}
 .small{font-size:13px;color:var(--muted)}
+#saved{color:var(--ok);font-weight:600}
+.counts{display:flex;gap:16px;margin-top:8px;font-size:15px}.counts b{font:700 24px/1 "Red Hat Display",sans-serif}
 .camstate{display:inline-flex;align-items:center;gap:8px;font-weight:600;font-size:14px;padding:6px 12px;border-radius:99px;background:#22305a;color:#c5cde6}
 .camstate i{width:10px;height:10px;border-radius:50%;background:#7d88a8}
 .camstate.on{background:var(--acc);color:#fff}.camstate.on i{background:#fff;animation:pulse 1.2s infinite}
 .hd{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center}
 #onBadge{position:absolute;top:12px;left:12px;z-index:2}
 .stage.on{box-shadow:0 0 0 4px var(--acc)}
+.stage.rec{box-shadow:0 0 0 6px #ffb800}
 @keyframes pulse{50%{opacity:.25}}
 @media(prefers-reduced-motion:reduce){.fill{transition:none}.camstate.on i{animation:none}}
 </style></head><body>
-<header><h1>Mind reader</h1><div class="hd"><span class="camstate" id="hdCam"><i></i><span>Camera off</span></span><span id="status">Ready</span><button id="stop" hidden>Turn camera off</button></div></header>
+<header><h1>Mind reader</h1><div class="hd"><span class="camstate" id="hdCam"><i></i><span>Camera off</span></span><span id="status">Loading your data…</span><button id="stop" hidden>Turn camera off</button></div></header>
 <main>
 <section class="panel" id="camP">
   <div class="stage" id="stage"><span class="camstate on" id="onBadge" hidden><i></i><span>Camera on</span></span><video id="v" autoplay muted playsinline></video><canvas id="ov"></canvas>
-    <div id="camMsg"><div>It watches your face, never sends it anywhere. Everything runs in this browser.</div><button class="pri" id="start">Start camera</button></div>
+    <div id="camMsg"><div>It watches your face, never sends it anywhere. Everything runs on this device.</div><button class="pri" id="start">Start camera</button></div>
   </div>
-  <div class="live"><h3>I think you're thinking</h3><div id="guess">Teach me first</div><div id="bars"></div></div>
-  <div class="learn"><h3>How well it's learning</h3><div id="lrnTxt" class="small">No guesses yet. Use Guess mode and it scores itself.</div><div id="lrnDots"></div></div>
+  <div class="live" id="liveBox"><h3>I think you're thinking</h3><div id="guess">Teach me first</div><div id="bars"></div></div>
+  <div class="tells" id="tellBox" hidden><h3>Your tells so far</h3><p class="small" id="tellNote">After 3 truths and 3 lies, this shows what your face does differently when you lie.</p><ul id="tellList"></ul></div>
+  <div class="learn"><h3>How well it's learning</h3><div id="lrnTxt" class="small">No guesses yet.</div><div id="lrnDots"></div></div>
   <div class="raw"><h3>What your face is doing</h3><div id="raw"></div></div>
 </section>
 <section class="side">
-  <div class="tabs"><button id="tTeach" class="on">Teach</button><button id="tGuess">Guess</button></div>
+  <div class="tabs exps"><button data-exp="thoughts">Thoughts</button><button data-exp="numbers">Numbers</button><button data-exp="lies">Lie detector</button></div>
+  <div class="tabs" id="modeTabs"><button id="tTeach" class="on">Teach</button><button id="tGuess">Guess</button></div>
   <div class="panel">
-    <div class="card"><div id="cardTxt">Pizza</div><img id="cardImg" alt="" hidden></div>
-    <div class="row"><button id="prev">Previous</button><button id="next">Next thing</button></div>
+    <div class="card"><span class="instr" id="instr" hidden></span><div id="cardTxt"></div><img id="cardImg" alt="" hidden></div>
+    <div class="row"><button id="prev">Previous</button><button id="next">Next</button></div>
   </div>
   <div class="panel" id="teachP">
     <h2>Teach</h2>
-    <p class="hint">Look at the thing, think about it, then tap what you're really thinking. It records 2 seconds of your face. Keys 1 to 9 work too. Aim for 3 or more recordings per thought, on different things.</p>
+    <p class="hint">Look at the card, think about it, then tap what you're really thinking. It records 2 seconds of your face. Number keys work too.</p>
     <div id="labels"></div>
     <form id="addF"><input id="newL" placeholder="Add a thought, like 'I want it'" maxlength="40"><button>Add</button></form>
   </div>
   <div class="panel" id="guessP" hidden>
     <h2>Guess</h2>
-    <p id="gStatus">Look at the card and think about it.</p>
-    <div id="gBig"></div>
-    <div id="fix"></div>
-    <label class="auto" id="voiceL" hidden><input type="checkbox" id="voiceT"> Answer by voice (say the number)</label>
-    <p class="small">Your answer teaches it. Every round becomes new training data. You can also press the number keys.</p>
+    <p class="msg" id="gStatus">Look at the card and think about it.</p>
+    <div class="big" id="gBig"></div>
+    <div class="btns" id="fix"></div>
+    <label class="auto voiceL" hidden><input type="checkbox" class="voiceT"> Answer by voice</label>
+    <p class="small">Your answer teaches it. Every round becomes new training data.</p>
+  </div>
+  <div class="panel" id="lieP" hidden>
+    <h2>Lie detector</h2>
+    <div class="tabs" id="lieModes"><button data-m="coached" class="on">It tells me</button><button data-m="free">I decide</button></div>
+    <p class="hint" id="lieHint" style="margin-top:10px"></p>
+    <p class="msg" id="lieMsg">Tap Start, then answer each question out loud.</p>
+    <div class="big" id="lieBig"></div>
+    <div class="btns" id="lieAns"></div>
+    <div class="btns"><button class="pri" id="lieGo">Start</button></div>
+    <div class="counts"><span><b id="cT">0</b> truths</span><span><b id="cL">0</b> lies</span></div>
+    <label class="auto voiceL" hidden><input type="checkbox" class="voiceT"> Answer by voice (say "truth" or "lie")</label>
   </div>
   <div class="panel">
-    <details><summary>Things to look at</summary>
-      <p class="hint">One per line. Or drop in your own pictures.</p>
+    <details><summary id="itemsSum">Things to look at</summary>
+      <p class="hint">One per line.</p>
       <textarea id="itemsTa"></textarea>
       <div class="drop" id="drop">Drop images here, or <label><u>pick files</u><input type="file" id="imgIn" accept="image/*" multiple hidden></label></div>
       <div class="row"><button id="saveItems">Use this list</button></div>
     </details>
   </div>
   <div class="panel">
-    <h3>Your model</h3>
+    <h3>Your data</h3>
     <div id="stats" class="small"></div>
-    <div class="row"><button id="numB" class="pri">Numbers 0 to 9 experiment</button></div>
-    <div id="numC" class="row" hidden><span class="small" style="flex-basis:100%">This replaces your thoughts and recordings with the numbers 0 to 9. Export first if you want to keep them.</span><button class="pri" id="numY">Start numbers</button><button id="numN">Cancel</button></div>
-    <div class="row"><button id="exp">Export</button><label class="row" style="margin:0"><button type="button" id="impB">Import</button><input type="file" id="impIn" accept=".json" hidden></label><button id="reset">Reset</button></div>
-    <div id="resetC" class="row" hidden><span class="small" style="flex-basis:100%">Delete all recordings?</span><button class="pri" id="resetY">Yes, delete</button><button id="resetN">Keep</button></div>
+    <p class="small"><span id="saved">Not saved yet</span></p>
+    <div class="row"><button id="exp">Export backup</button><button type="button" id="impB">Import backup</button><input type="file" id="impIn" accept=".json,application/json" hidden><button id="reset">Reset this experiment</button></div>
+    <div id="resetC" class="row" hidden><span class="small" style="flex-basis:100%" id="resetTxt"></span><button class="pri" id="resetY">Yes, delete</button><button id="resetN">Keep</button></div>
+    <p class="small">Each experiment keeps its own data, so switching never loses anything. On iPhone, Safari can clear site data after 7 days without a visit. Add this page to your Home Screen (Share, then Add to Home Screen) to keep it, and export a backup now and then.</p>
   </div>
 </section>
 </main>
 <script src="https://cdn.jsdelivr.net/npm/@vladmandic/face-api@1.7.13/dist/face-api.js"></script>
 <script>
 {
-const $=id=>document.getElementById(id);
+const $=id=>document.getElementById(id),$$=s=>[...document.querySelectorAll(s)];
 const EX=['neutral','happy','sad','angry','fearful','disgusted','surprised'];
 const MURL='https://cdn.jsdelivr.net/npm/@vladmandic/face-api@1.7.13/model/';
-const KEY='mindreader-v1';
-const DEF_ITEMS=['Pizza','Monday morning alarm','Beach party','Spiders','Puppies','Doing taxes','Live concert','Broccoli','Rollercoaster','Your ex texting you','Free drinks','Gym at 6am','Road trip','Dentist','Fresh croissant','Traffic jam'];
-let S={labels:[{id:1,name:'Like it'},{id:2,name:"Don't like it"},{id:3,name:'Meh'}],samples:[],items:DEF_ITEMS.slice(),nid:4};
-try{const s=JSON.parse(localStorage.getItem(KEY));if(s&&s.labels)S=s}catch(e){}
-const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){$('status').textContent='Could not save in this browser, use Export'}};
-let imgs=[],idx=0,mode='teach',running=false,recording=null,trial=null,recent=[],stats=null,opts;
-const deck=()=>[...S.items.map(v=>({t:'txt',v})),...imgs.map(v=>({t:'img',v}))];
+const THINGS=['Pizza','Monday morning alarm','Beach party','Spiders','Puppies','Doing taxes','Live concert','Broccoli','Rollercoaster','Your ex texting you','Free drinks','Gym at 6am','Road trip','Dentist','Fresh croissant','Traffic jam'];
+const QS=['Did you eat breakfast today?','Have you ever been to Paris?','Do you like pineapple on pizza?','Did you sleep more than 7 hours last night?','Have you ever broken a bone?','Do you have a brother or sister?','Have you ever sung karaoke?','Did you drink coffee today?','Have you ever been on TV?','Do you own a cat?','Have you ever cheated in a game?','Can you swim?','Have you been to a music festival?','Did you go to the gym this week?','Are you wearing socks right now?','Have you ever cancelled plans with a fake excuse?','Do you speak more than two languages?','Have you ever met someone famous?','Did you text someone today?','Have you ever eaten food off the floor?','Do you like your job?','Have you ever partied all night?','Is your phone battery above 50%?','Have you ever forgotten a birthday?','Do you sing in the shower?','Have you ever been to Romania?','Is your favourite colour blue?','Did you laugh today?','Have you ever been on a plane this year?','Do you have a tattoo?'];
+const fresh={
+  thoughts:()=>({labels:[{id:1,name:'Like it'},{id:2,name:"Don't like it"},{id:3,name:'Meh'}],samples:[],recs:[],hist:[],items:THINGS.slice(),nid:4}),
+  numbers:()=>({labels:'0123456789'.split('').map((n,i)=>({id:i+1,name:n})),samples:[],recs:[],hist:[],items:['Think of a number from 0 to 9'],nid:11}),
+  lies:()=>({clips:[],hist:[],items:QS.slice(),bag:[]})};
+const EXP_NAMES={thoughts:'Thoughts',numbers:'Numbers',lies:'Lie detector'};
+let DB={v:2,cur:'numbers',sets:{thoughts:fresh.thoughts(),numbers:fresh.numbers(),lies:fresh.lies()}};
+let S=DB.sets.numbers,cur='numbers';
+let imgs=[],idx=0,mode='guess',running=false,recording=null,trial=null,lr=null,lieMode='coached',lieAuto=false,recent=[],stats=null,opts,loaded=false;
 
-// ---- card ----
-function showCard(){const d=deck();if(!d.length)return;idx=(idx+d.length)%d.length;const c=d[idx];
+// ---------- saving (IndexedDB, with localStorage fallback) ----------
+const idb=new Promise((res,rej)=>{try{const r=indexedDB.open('mindreader',1);r.onupgradeneeded=()=>r.result.createObjectStore('kv');r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)}catch(e){rej(e)}});
+const idbGet=async k=>{const d=await idb;return new Promise((res,rej)=>{const q=d.transaction('kv').objectStore('kv').get(k);q.onsuccess=()=>res(q.result);q.onerror=()=>rej(q.error)})};
+const idbSet=async(k,v)=>{const d=await idb;return new Promise((res,rej)=>{const t=d.transaction('kv','readwrite');t.objectStore('kv').put(v,k);t.oncomplete=()=>res();t.onerror=()=>rej(t.error);t.onabort=()=>rej(t.error)})};
+let saveT=null;
+const hhmm=()=>{const d=new Date();return String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0')};
+function save(){if(!loaded)return;clearTimeout(saveT);saveT=setTimeout(async()=>{
+  try{await idbSet('db',DB);$('saved').textContent='All saved on this device · '+hhmm()}
+  catch(e){try{localStorage.setItem('mindreader-v2',JSON.stringify(DB));$('saved').textContent='Saved · '+hhmm()}catch(_){$('saved').textContent='Could not save! Export a backup now.'}}},300)}
+async function boot(){
+  let d=null;try{d=await idbGet('db')}catch(e){}
+  if(!d){try{d=JSON.parse(localStorage.getItem('mindreader-v2'))}catch(e){}}
+  if(d&&d.sets)DB=d;
+  else{try{const o=JSON.parse(localStorage.getItem('mindreader-v1'));if(o&&o.labels){const num=o.labels.length===10&&o.labels.every(l=>/^\d$/.test(l.name)),k=num?'numbers':'thoughts';DB.sets[k]=Object.assign(fresh[k](),o);DB.cur=k}}catch(e){}}
+  for(const k in fresh)if(!DB.sets[k])DB.sets[k]=fresh[k]();
+  loaded=true;save();
+  try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}catch(e){}
+  $('status').textContent='Ready';switchExp(DB.cur||'numbers');
+}
+
+// ---------- experiments ----------
+function switchExp(k){
+  cur=DB.cur=k;S=DB.sets[k];trial=null;lr=null;lieAuto=false;recording=null;recent=[];idx=0;
+  $$('.exps button').forEach(b=>b.classList.toggle('on',b.dataset.exp===k));
+  const lie=k==='lies';$('modeTabs').hidden=lie;$('lieP').hidden=!lie;$('liveBox').hidden=lie;$('tellBox').hidden=!lie;$('instr').hidden=true;
+  $('itemsSum').textContent=lie?'Questions it asks':'Things to look at';$('drop').hidden=lie;$('itemsTa').value=S.items.join('\n');
+  if(lie){$('teachP').hidden=true;$('guessP').hidden=true;lieUI()}else setMode(k==='numbers'?'guess':mode,true);
+  prep();renderLabels();showLive();renderLearn();renderTells();showCard();save();
+}
+$$('.exps button').forEach(b=>b.onclick=()=>{if(b.dataset.exp!==cur)switchExp(b.dataset.exp)});
+
+// ---------- card ----------
+function deck(){return [...S.items.map(v=>({t:'txt',v})),...(cur==='thoughts'?imgs.map(v=>({t:'img',v})):[])]}
+function showCard(){const d=deck();if(!d.length){$('cardTxt').textContent='Add some items below';return}idx=((idx%d.length)+d.length)%d.length;const c=d[idx];
   $('cardImg').hidden=c.t!=='img';if(c.t==='img')$('cardImg').src=c.v;$('cardTxt').textContent=c.t==='txt'?c.v:'';
-  if(mode==='guess')startTrial();}
-$('next').onclick=()=>{idx++;showCard()};$('prev').onclick=()=>{idx--;showCard()};
+  if(cur!=='lies'&&mode==='guess')startTrial();}
+$('next').onclick=()=>{idx++;if(cur==='lies'){if(!lr)showCard()}else showCard()};$('prev').onclick=()=>{idx--;if(cur==='lies'){if(!lr)showCard()}else showCard()};
 
-// ---- features ----
+// ---------- face features ----------
 const avg=a=>({x:a.reduce((s,p)=>s+p.x,0)/a.length,y:a.reduce((s,p)=>s+p.y,0)/a.length});
 function feat(det){
   const ex=EX.map(k=>det.expressions[k]);
@@ -154,15 +210,14 @@ function feat(det){
   return [...ex,...g].map(v=>Math.round(v*1000)/1000);
 }
 function prep(){
-  const n=S.samples.length;if(!n){stats=null;return}
-  const D=S.samples[0].f.length,m=new Array(D).fill(0),sd=new Array(D).fill(0);
+  if(!S.samples||!S.samples.length){stats=null;return}
+  const n=S.samples.length,D=S.samples[0].f.length,m=new Array(D).fill(0),sd=new Array(D).fill(0);
   for(const s of S.samples)s.f.forEach((v,i)=>m[i]+=v/n);
   for(const s of S.samples)s.f.forEach((v,i)=>sd[i]+=(v-m[i])**2/n);
-  stats={m,sd:sd.map(v=>Math.sqrt(v)+0.02)};
-  stats.X=S.samples.map(s=>z(s.f));stats.y=S.samples.map(s=>s.id);
+  stats={m,sd:sd.map(v=>Math.sqrt(v)+0.02)};stats.X=S.samples.map(s=>z(s.f));stats.y=S.samples.map(s=>s.id);
 }
 function z(f){return f.map((v,i)=>(v-stats.m[i])/stats.sd[i]*(i<7?4:1))}
-function ready(){const ids=new Set(S.samples.map(s=>s.id));return S.labels.filter(l=>ids.has(l.id)).length>=2}
+function ready(){if(!S.samples)return false;const ids=new Set(S.samples.map(s=>s.id));return S.labels.filter(l=>ids.has(l.id)).length>=2}
 function predict(f){
   if(!stats||!ready())return null;
   const q=z(f),ds=stats.X.map((x,j)=>{let d=0;for(let i=0;i<q.length;i++)d+=(q[i]-x[i])**2;return [Math.sqrt(d/q.length),stats.y[j]]}).sort((a,b)=>a[0]-b[0]);
@@ -172,42 +227,79 @@ function predict(f){
 }
 const sumScores=list=>{const o={};S.labels.forEach(l=>o[l.id]=0);for(const s of list)for(const id in s)o[id]=(o[id]||0)+s[id]/list.length;return o};
 
-// ---- rendering ----
+// ---------- lie detector model (whole-answer features) ----------
+const P=(f,i)=>[f[7+2*i],f[8+2*i]],dst=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1]);
+const ear=(f,o)=>(dst(P(f,o+1),P(f,o+5))+dst(P(f,o+2),P(f,o+4)))/(2*dst(P(f,o),P(f,o+3))||1);
+const signals=f=>[...f.slice(0,7),(ear(f,36)+ear(f,42))/2,dst(P(f,62),P(f,66)),P(f,30)[0],P(f,30)[1],(P(f,19)[1]+P(f,24)[1])/2];
+const SIG=['calm face','smiling','sadness','anger','fear','disgust','surprise','eye openness','mouth opening','looking to the side','looking down','raised eyebrows'];
+const SIGV=['shifting expression','flickering smile','flickering sadness','flickering anger','flickering fear','flickering disgust','flickering surprise','eye squinting and widening','mouth movement','side-to-side head turning','up-and-down nodding','eyebrow movement'];
+const CF=[...SIG,...SIGV,'blinking','head movement'];
+function clipFeat(frames){const s=frames.map(signals),n=s.length,D=s[0].length,m=[],sd=[];
+  for(let j=0;j<D;j++){let mu=0;for(const r of s)mu+=r[j]/n;let v=0;for(const r of s)v+=(r[j]-mu)**2/n;m.push(mu);sd.push(Math.sqrt(v))}
+  const e=s.map(r=>r[7]),med=[...e].sort((a,b)=>a-b)[n>>1];let bl=0,cl=false;for(const v of e){if(!cl&&v<med*0.75){bl++;cl=true}else if(v>=med*0.9)cl=false}
+  let mv=0;for(let i=1;i<n;i++)mv+=Math.hypot(s[i][9]-s[i-1][9],s[i][10]-s[i-1][10]);
+  return [...m,...sd,bl/n*10,mv/n].map(v=>Math.round(v*10000)/10000)}
+function lieModel(){
+  const c=S.clips.filter(x=>x.frames&&x.frames.length>=5);
+  if(c.filter(x=>x.l==='t').length<3||c.filter(x=>x.l==='l').length<3)return null;
+  const X=c.map(x=>x.cf||(x.cf=clipFeat(x.frames))),n=X.length,D=X[0].length,m=new Array(D).fill(0),sd=new Array(D).fill(0);
+  X.forEach(r=>r.forEach((v,i)=>m[i]+=v/n));X.forEach(r=>r.forEach((v,i)=>sd[i]+=(v-m[i])**2/n));
+  const s2=sd.map(v=>Math.sqrt(v)+1e-4),zz=r=>r.map((v,i)=>(v-m[i])/s2[i]);
+  return {zz,X:X.map(zz),y:c.map(x=>x.l)};
+}
+function lieGuess(frames){const M=lieModel();if(!M||frames.length<5)return null;const q=M.zz(clipFeat(frames));
+  const ds=M.X.map((x,j)=>{let d=0;for(let i=0;i<q.length;i++)d+=(q[i]-x[i])**2;return [Math.sqrt(d/q.length),M.y[j]]}).sort((a,b)=>a[0]-b[0]);
+  const k=Math.min(7,ds.length);let l=0,t=0;for(let i=0;i<k;i++){const w=1/(ds[i][0]+0.3);ds[i][1]==='l'?l+=w:t+=w}return l/(l+t)}
+function renderTells(){if(cur!=='lies')return;const M=lieModel();const ul=$('tellList');ul.innerHTML='';
+  if(!M){$('tellNote').hidden=false;return}$('tellNote').hidden=true;
+  const D=M.X[0].length,d=[];for(let j=0;j<D;j++){let a=0,na=0,b=0,nb=0;M.X.forEach((r,i)=>{if(M.y[i]==='l'){a+=r[j];na++}else{b+=r[j];nb++}});d.push([a/na-b/nb,j])}
+  d.sort((x,y)=>Math.abs(y[0])-Math.abs(x[0]));
+  for(const [v,j] of d.slice(0,4)){const li=document.createElement('li');const str=Math.abs(v)>1?'strong':Math.abs(v)>0.5?'clear':'slight';
+    li.textContent='When you lie: '+(v>0?'more ':'less ')+CF[j]+' ('+str+')';ul.appendChild(li)}
+  const li=document.createElement('li');li.className='small';li.textContent='Based on '+M.y.length+' answers. Early on these change a lot.';ul.appendChild(li)}
+
+// ---------- rendering ----------
 function bars(el,rows,top){el.innerHTML=rows.map(()=>'<div class="bar"><span></span><div class="track"><div class="fill"></div></div><b></b></div>').join('');
   [...el.children].forEach((r,i)=>{r.children[0].textContent=rows[i][0];r.children[1].firstChild.style.width=Math.round(rows[i][1]*100)+'%';r.children[2].textContent=Math.round(rows[i][1]*100)+'%';if(i===top)r.classList.add('top')})}
-function showLive(){
-  if(!ready()){$('guess').textContent='Teach me first';$('bars').innerHTML='<p class="small">Record at least two different thoughts and I start guessing.</p>';return}
+function showLive(){if(cur==='lies')return;
+  if(!ready()){$('guess').textContent='Teach me first';$('bars').innerHTML='<p class="small">Once it has two different answers recorded, it starts guessing live.</p>';return}
   if(!recent.length)return;const sc=sumScores(recent);
   const rows=S.labels.map(l=>[l.name,sc[l.id]||0]);let ti=0;rows.forEach((r,i)=>{if(r[1]>rows[ti][1])ti=i});
-  $('guess').textContent=rows[ti][1]>0.45?rows[ti][0]:rows[ti][0]+'?';bars($('bars'),rows,ti);
-}
+  $('guess').textContent=rows[ti][1]>0.45?rows[ti][0]:rows[ti][0]+'?';bars($('bars'),rows,ti);}
 function renderLabels(){
-  const cnt={};S.samples.forEach(s=>cnt[s.id]=(cnt[s.id]||0)+1);const rec={};(S.recs||[]).forEach(r=>rec[r]=(rec[r]||0)+1);
+  if(cur==='lies'){const t=S.clips.filter(c=>c.l==='t').length,l=S.clips.length-t;$('cT').textContent=t;$('cL').textContent=l;
+    $('stats').textContent='Lie detector: '+S.clips.length+' answers recorded ('+t+' truths, '+l+' lies).';return}
+  const cnt={},rec={};S.samples.forEach(s=>cnt[s.id]=(cnt[s.id]||0)+1);(S.recs||[]).forEach(r=>rec[r]=(rec[r]||0)+1);
   $('labels').innerHTML=S.labels.map(()=>'<div class="lab"><button class="rec"><span></span><i></i><div class="prog"></div></button><button class="del" aria-label="Delete thought">Delete</button></div>').join('');
   [...$('labels').children].forEach((el,i)=>{const l=S.labels[i],b=el.children[0];
-    b.children[0].textContent=(i<9?(i+1)+'. ':'')+l.name;b.children[1].textContent=(rec[l.id]||0)+' rec · '+(cnt[l.id]||0)+' frames';
+    b.children[0].textContent=(i<9&&cur==='thoughts'?(i+1)+'. ':'')+l.name;b.children[1].textContent=(rec[l.id]||0)+' rec';
     b.onclick=()=>record(l.id,b);el.children[1].onclick=()=>{S.labels.splice(i,1);S.samples=S.samples.filter(s=>s.id!==l.id);S.recs=(S.recs||[]).filter(r=>r!==l.id);commit()}});
-  const n=(S.recs||[]).length;$('stats').textContent=S.labels.length+' thoughts, '+n+' recordings, '+S.samples.length+' face frames. Saved in this browser.';
+  $('stats').textContent=EXP_NAMES[cur]+': '+S.labels.length+' answers to choose from, '+(S.recs||[]).length+' recordings, '+S.samples.length+' face frames.';
 }
-function commit(){prep();save();renderLabels();recent=[];showLive();if(mode==='guess')renderFix()}
+function renderLearn(){const h=S.hist||[];if(!h.length){$('lrnTxt').textContent='No guesses yet.';$('lrnDots').innerHTML='';return}
+  const last=h.slice(-10),r=last.reduce((a,b)=>a+b,0),ch=cur==='lies'?50:Math.round(100/Math.max(2,S.labels.length));
+  $('lrnTxt').innerHTML='<b></b> right in the last <span></span> guesses. Pure luck would be about <span></span>. All time: <span></span>.';
+  const sp=$('lrnTxt').querySelectorAll('b,span');sp[0].textContent=Math.round(r/last.length*100)+'%';sp[1].textContent=last.length;sp[2].textContent=ch+'%';
+  sp[3].textContent=h.reduce((a,b)=>a+b,0)+' of '+h.length;
+  $('lrnDots').innerHTML=h.slice(-80).map(v=>v?'<i class="h"></i>':'<i></i>').join('')}
+function commit(){prep();save();renderLabels();recent=[];showLive();renderLearn();renderTells();if(cur!=='lies'&&mode==='guess')renderFix()}
 
-// ---- teach ----
+// ---------- teach ----------
 function record(id,btn){
   if(!running){$('status').textContent='Start the camera first';return}
   if(recording)return;recording={id,frames:[]};btn.classList.add('going');const p=btn.querySelector('.prog'),t0=performance.now();
   const tick=()=>{const k=Math.min(1,(performance.now()-t0)/2000);p.style.width=k*100+'%';
     if(k<1)return requestAnimationFrame(tick);
     const r=recording;recording=null;btn.classList.remove('going');
-    if(r.frames.length<3){$('status').textContent='Could not see your face, try again';renderLabels();return}
+    if(!r||r.frames.length<3){$('status').textContent='Could not see your face, try again';renderLabels();return}
     r.frames.forEach(f=>S.samples.push({id:r.id,f}));(S.recs=S.recs||[]).push(r.id);commit();
     $('status').textContent='Learned '+r.frames.length+' frames';idx++;showCard();};
   requestAnimationFrame(tick);
 }
-$('addF').onsubmit=e=>{e.preventDefault();const v=$('newL').value.trim();if(!v)return;S.labels.push({id:S.nid++,name:v});$('newL').value='';commit()};
-addEventListener('keydown',e=>{if(mode!=='teach'||e.target.matches('input,textarea'))return;let i=S.labels.findIndex(l=>l.name===e.key);if(i<0&&/^[1-9]$/.test(e.key))i=+e.key-1;if(S.labels[i]){const b=$('labels').children[i].children[0];record(S.labels[i].id,b)}});
+$('addF').onsubmit=e=>{e.preventDefault();const v=$('newL').value.trim();if(!v||cur==='lies')return;S.labels.push({id:S.nid++,name:v});$('newL').value='';commit()};
 
-// ---- guess ----
-function setMode(m){mode=m;$('tTeach').classList.toggle('on',m==='teach');$('tGuess').classList.toggle('on',m==='guess');$('teachP').hidden=m!=='teach';$('guessP').hidden=m!=='guess';trial=null;if(m==='guess'){idx++;showCard()}}
+// ---------- guess (thoughts / numbers) ----------
+function setMode(m,quiet){mode=m;$('tTeach').classList.toggle('on',m==='teach');$('tGuess').classList.toggle('on',m==='guess');$('teachP').hidden=m!=='teach';$('guessP').hidden=m!=='guess';trial=null;if(!quiet&&m==='guess'){idx++;showCard()}}
 $('tTeach').onclick=()=>setMode('teach');$('tGuess').onclick=()=>setMode('guess');
 function startTrial(){
   $('gBig').textContent='';$('fix').innerHTML='';
@@ -217,7 +309,7 @@ function startTrial(){
   const cd=setInterval(()=>{if(trial!==my||--left<=0)return clearInterval(cd);$('gStatus').textContent='Think about it… '+left},1000);
   setTimeout(()=>{if(trial===my)my.collecting=true},800);
   setTimeout(()=>{if(trial!==my)return;my.collecting=false;my.done=true;
-    if(my.frames.length<3){$('gStatus').textContent='I could not see your face. Trying again…';trial=null;setTimeout(()=>{if(mode==='guess'&&!trial)startTrial()},1500);return}
+    if(my.frames.length<3){$('gStatus').textContent='I could not see your face. Trying again…';trial=null;setTimeout(()=>{if(cur!=='lies'&&mode==='guess'&&!trial)startTrial()},1500);return}
     if(my.scores.length){const sc=sumScores(my.scores);let best=S.labels[0];S.labels.forEach(l=>{if(sc[l.id]>sc[best.id])best=l});
       my.guess=best.id;$('gStatus').textContent='My guess:';$('gBig').textContent=best.name+' ('+Math.round(sc[best.id]*100)+'% sure)'}
     else{$('gStatus').textContent='Not enough data to guess yet.';$('gBig').textContent='Which one was it?'}
@@ -227,43 +319,79 @@ function renderFix(){const t=trial;if(!t||!t.done){$('fix').innerHTML='';return}
   $('fix').innerHTML=S.labels.map(()=>'<button></button>').join('');
   [...$('fix').children].forEach((b,i)=>{const l=S.labels[i];b.textContent=(l.id===t.guess?'Yes, ':'')+l.name;if(l.id===t.guess)b.className='yes';b.onclick=()=>answer(l.id)});}
 function answer(id){const t=trial;if(!t||!t.done)return;t.frames.forEach(f=>S.samples.push({id,f}));(S.recs=S.recs||[]).push(id);
-  if(t.guess!=null){(S.hist=S.hist||[]).push(id===t.guess?1:0)}
-  const name=(S.labels.find(l=>l.id===id)||{}).name;trial=null;commit();renderLearn();
+  if(t.guess!=null)S.hist.push(id===t.guess?1:0);
+  const name=(S.labels.find(l=>l.id===id)||{}).name;trial=null;commit();
   $('gStatus').textContent='Got it: '+name+'. Learning… next round';$('gBig').textContent=t.guess==null?'':(id===t.guess?'I got it right':'I missed that one');$('fix').innerHTML='';
-  setTimeout(()=>{if(mode==='guess'&&!trial){idx++;showCard()}},1400)}
-function renderLearn(){const h=S.hist||[];if(!h.length)return;const last=h.slice(-10),r=last.reduce((a,b)=>a+b,0),ch=Math.round(100/Math.max(2,S.labels.length));
-  $('lrnTxt').innerHTML='<b></b> right in the last <span></span> guesses. Pure luck would be about <span></span>.';
-  const sp=$('lrnTxt').querySelectorAll('b,span');sp[0].textContent=Math.round(r/last.length*100)+'%';sp[1].textContent=last.length;sp[2].textContent=ch+'%';
-  $('lrnDots').innerHTML=h.slice(-60).map(v=>v?'<i class="h"></i>':'<i></i>').join('')}
-const answerKey=k=>{if(!trial||!trial.done)return false;const l=S.labels.find(l=>l.name.trim().toLowerCase()===k)||(/^[1-9]$/.test(k)&&!S.labels.some(l=>/^\d$/.test(l.name))?S.labels[+k-1]:null);if(l){answer(l.id);return true}return false};
-addEventListener('keydown',e=>{if(mode==='guess'&&!e.target.matches('input,textarea'))answerKey(e.key)});
-// voice answers (Chrome speech recognition, if the browser offers it)
+  setTimeout(()=>{if(cur!=='lies'&&mode==='guess'&&!trial){idx++;showCard()}},1400)}
+
+// ---------- lie detector rounds ----------
+const HINTS={coached:'For each question the app tells you to answer with the truth or a lie, half and half. Answer out loud. It learns your tells by itself, no tapping needed.',
+  free:'The real test. You secretly decide to lie or tell the truth, answer out loud, and it guesses. Then you tell it what you did.'};
+function lieUI(){$$('#lieModes button').forEach(b=>b.classList.toggle('on',b.dataset.m===lieMode));$('lieHint').textContent=HINTS[lieMode];
+  $('lieGo').textContent=lieAuto?'Pause':'Start';$('lieGo').hidden=!!(lr&&!lieAuto);}
+$$('#lieModes button').forEach(b=>b.onclick=()=>{if(lr)return;lieMode=b.dataset.m;lieAuto=false;lieUI()});
+$('lieGo').onclick=()=>{if(lieAuto){lieAuto=false;lieUI();if(!lr)$('lieMsg').textContent='Paused. Tap Start to go on.';return}
+  if(!running){$('lieMsg').textContent='Start the camera first.';return}lieAuto=lieMode==='coached';lieUI();if(!lr)lieStart()};
+function lieStart(){
+  if(!running||cur!=='lies')return;
+  const coached=lieMode==='coached';
+  if(coached&&(!S.bag||!S.bag.length)){S.bag=['t','t','t','t','t','l','l','l','l','l'];for(let i=S.bag.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[S.bag[i],S.bag[j]]=[S.bag[j],S.bag[i]]}}
+  const want=coached?S.bag.pop():null,q=$('cardTxt').textContent;
+  const my=lr={frames:[],collecting:false,want,q,done:false};$('lieAns').innerHTML='';$('lieBig').textContent='';lieUI();
+  const ins=$('instr');ins.hidden=false;ins.className='instr'+(coached?' '+want:'');ins.textContent=coached?(want==='t'?'Tell the TRUTH':'LIE'):'Truth or lie? You decide';
+  $('lieMsg').textContent='Read the question. Get ready…';
+  setTimeout(()=>{if(lr!==my)return;my.collecting=true;$('stage').classList.add('rec');
+    let left=4;$('lieMsg').textContent='Answer out loud now… 4';
+    const cd=setInterval(()=>{if(lr!==my||--left<=0)return clearInterval(cd);$('lieMsg').textContent='Answer out loud now… '+left},1000)},2200);
+  setTimeout(()=>{if(lr!==my)return;my.collecting=false;my.done=true;$('stage').classList.remove('rec');
+    if(my.frames.length<5){$('lieMsg').textContent='I could not see your face well. Same question again.';if(coached)S.bag.push(want);lr=null;$('instr').hidden=true;lieUI();if(lieAuto)setTimeout(lieStart,1800);return}
+    my.g=lieGuess(my.frames);
+    $('lieBig').textContent=my.g==null?'':'I think: '+(my.g>0.5?'LIE':'TRUTH')+' ('+Math.round(Math.max(my.g,1-my.g)*100)+'% sure)';
+    if(coached){$('lieMsg').textContent=my.g==null?'Recorded. It starts guessing after 3 truths and 3 lies.':'Recorded.';setTimeout(()=>lieFinish(want),900)}
+    else{$('lieMsg').textContent='What did you do?';$('lieAns').innerHTML='<button class="yes">It was the truth</button><button class="pri">It was a lie</button>';
+      $('lieAns').children[0].onclick=()=>lieFinish('t');$('lieAns').children[1].onclick=()=>lieFinish('l');}
+  },6200);
+}
+function lieFinish(l){const my=lr;if(!my||!my.done)return;
+  const clip={l,q:my.q,t:Date.now(),frames:my.frames};clip.cf=clipFeat(my.frames);S.clips.push(clip);
+  let res='';if(my.g!=null){const hit=(my.g>0.5?'l':'t')===l;S.hist.push(hit?1:0);res=hit?' I got it right.':' I missed that one.'}
+  lr=null;$('lieAns').innerHTML='';$('instr').hidden=true;commit();
+  $('lieMsg').textContent='Saved: that was '+(l==='t'?'the truth':'a lie')+'.'+res+(lieAuto?' Next question…':'');
+  idx++;showCard();lieUI();if(lieAuto)setTimeout(()=>{if(lieAuto&&!lr)lieStart()},2200)}
+
+// ---------- keys and voice ----------
+const answerKey=k=>{
+  if(cur==='lies'){if(lr&&lr.done&&lieMode==='free'){if(k==='t'||k==='truth'||k==='true'){lieFinish('t');return true}if(k==='l'||k==='lie'||k==='lying'||k==='lied'){lieFinish('l');return true}}return false}
+  if(!trial||!trial.done)return false;const l=S.labels.find(l=>l.name.trim().toLowerCase()===k)||(/^[1-9]$/.test(k)&&cur==='thoughts'?S.labels[+k-1]:null);if(l){answer(l.id);return true}return false};
+addEventListener('keydown',e=>{if(e.target.matches('input,textarea'))return;
+  if(cur!=='lies'&&mode==='teach'){let i=S.labels.findIndex(l=>l.name===e.key);if(i<0&&/^[1-9]$/.test(e.key))i=+e.key-1;if(S.labels[i])record(S.labels[i].id,$('labels').children[i].children[0]);return}
+  answerKey(e.key.toLowerCase())});
 const SR=window.SpeechRecognition||window.webkitSpeechRecognition;let rec=null;
 const WORDS={zero:'0',one:'1',won:'1',two:'2',to:'2',too:'2',three:'3',four:'4',for:'4',five:'5',six:'6',seven:'7',eight:'8',nine:'9'};
-if(SR){$('voiceL').hidden=false;$('voiceT').onchange=e=>{if(e.target.checked){try{rec=new SR();rec.continuous=true;rec.interimResults=false;rec.lang='en-US';
-  rec.onresult=ev=>{const txt=ev.results[ev.results.length-1][0].transcript.toLowerCase().trim();
-    for(const w of txt.split(/\s+/).reverse()){const k=WORDS[w]||w;if(answerKey(k))break}
-    $('status').textContent='Heard: '+txt};
-  rec.onend=()=>{if($('voiceT').checked)try{rec.start()}catch(_){}};rec.start()}catch(err){$('status').textContent='Voice not available: '+err.message;e.target.checked=false}}
-  else{try{rec&&rec.stop()}catch(_){}rec=null}}}
-$('numB').onclick=()=>$('numC').hidden=false;$('numN').onclick=()=>$('numC').hidden=true;
-$('numY').onclick=()=>{S={labels:'0123456789'.split('').map((n,i)=>({id:i+1,name:n})),samples:[],recs:[],hist:[],items:['Think of a number from 0 to 9'],nid:11};
-  $('itemsTa').value=S.items.join('\n');$('numC').hidden=true;$('lrnDots').innerHTML='';$('lrnTxt').textContent='No guesses yet.';commit();idx=0;setMode('guess')};
+function voice(on){$$('.voiceT').forEach(c=>c.checked=on);
+  if(on){try{rec=new SR();rec.continuous=true;rec.interimResults=false;rec.lang='en-US';
+    rec.onresult=ev=>{const txt=ev.results[ev.results.length-1][0].transcript.toLowerCase().trim();$('status').textContent='Heard: '+txt;
+      for(const w of txt.split(/\s+/).reverse()){if(answerKey(WORDS[w]||w))break}};
+    rec.onend=()=>{if(rec)try{rec.start()}catch(_){}};rec.start()}catch(err){$('status').textContent='Voice not available: '+err.message;voice(false)}}
+  else{const r=rec;rec=null;try{r&&r.stop()}catch(_){}}}
+if(SR){$$('.voiceL').forEach(l=>l.hidden=false);$$('.voiceT').forEach(c=>c.onchange=()=>voice(c.checked))}
 
-// ---- camera loop ----
+// ---------- camera loop ----------
 function draw(det){const c=$('ov'),v=$('v');c.width=v.videoWidth;c.height=v.videoHeight;const x=c.getContext('2d');x.clearRect(0,0,c.width,c.height);
   if(!det)return;x.fillStyle='#e0115f';for(const p of det.landmarks.positions){x.beginPath();x.arc(p.x,p.y,2.2,0,7);x.fill()}}
 async function loop(){
   if(!running)return;
-  try{const det=await faceapi.detectSingleFace($('v'),opts).withFaceLandmarks().withFaceExpressions();draw(det);
-    if(det){const f=feat(det);if(recording)recording.frames.push(f);const p=predict(f);
+  try{const det=await faceapi.detectSingleFace($('v'),opts).withFaceLandmarks().withFaceExpressions();if(!running)return;draw(det);
+    if(det){const f=feat(det);if(recording)recording.frames.push(f);if(lr&&lr.collecting)lr.frames.push(f);
+      const p=cur==='lies'?null:predict(f);
       if(trial&&trial.collecting){trial.frames.push(f);if(p)trial.scores.push(p)}
       if(p){recent.push(p);if(recent.length>8)recent.shift()}showLive();
-      bars($('raw'),EX.map(k=>[k,det.expressions[k]]),-1);$('status').textContent=recording?'Recording…':'Face found';
+      bars($('raw'),EX.map(k=>[k,det.expressions[k]]),-1);if(!/^Heard/.test($('status').textContent)||Math.random()<0.02)$('status').textContent=recording||(lr&&lr.collecting)?'Recording…':'Face found';
     }else $('status').textContent='No face in view';
   }catch(e){$('status').textContent='Detection error: '+e.message}
-  setTimeout(loop,50);
+  setTimeout(loop,40);
 }
+function camUI(on){$('hdCam').classList.toggle('on',on);$('hdCam').lastChild.textContent=on?'Camera on':'Camera off';$('onBadge').hidden=!on;$('stage').classList.toggle('on',on);$('stop').hidden=!on;document.title=(on?'● ':'')+'Mind reader'}
 $('start').onclick=async()=>{
   const b=$('start');b.disabled=true;
   try{
@@ -273,31 +401,33 @@ $('start').onclick=async()=>{
     opts=new faceapi.TinyFaceDetectorOptions({inputSize:320,scoreThreshold:0.45});
     $('status').textContent='Asking for camera…';
     const st=await navigator.mediaDevices.getUserMedia({video:{width:640,height:480,facingMode:'user'},audio:false});
-    $('v').srcObject=st;await $('v').play();$('camMsg').hidden=true;running=true;camUI(true);loop();if(mode==='guess')startTrial();
+    $('v').srcObject=st;await $('v').play();$('camMsg').hidden=true;running=true;camUI(true);loop();if(cur!=='lies'&&mode==='guess')startTrial();
     st.getVideoTracks()[0].onended=()=>stopCam();
   }catch(e){b.disabled=false;$('status').textContent='Could not start: '+e.message}
 };
-function camUI(on){$('hdCam').classList.toggle('on',on);$('hdCam').lastChild.textContent=on?'Camera on':'Camera off';$('onBadge').hidden=!on;$('stage').classList.toggle('on',on);$('stop').hidden=!on;document.title=(on?'● ':'')+'Mind reader'}
-function stopCam(){running=false;recording=null;trial=null;const st=$('v').srcObject;if(st)st.getTracks().forEach(t=>t.stop());$('v').srcObject=null;
-  const c=$('ov');c.getContext('2d').clearRect(0,0,c.width,c.height);$('camMsg').hidden=false;$('start').disabled=false;camUI(false);$('status').textContent='Camera is off';}
+function stopCam(){running=false;recording=null;trial=null;lr=null;lieAuto=false;const st=$('v').srcObject;if(st)st.getTracks().forEach(t=>t.stop());$('v').srcObject=null;
+  const c=$('ov');c.getContext('2d').clearRect(0,0,c.width,c.height);$('camMsg').hidden=false;$('start').disabled=false;$('instr').hidden=true;$('stage').classList.remove('rec');camUI(false);if(cur==='lies')lieUI();$('status').textContent='Camera is off';}
 $('stop').onclick=stopCam;
 
-// ---- items ----
-$('itemsTa').value=S.items.join('\n');
-$('saveItems').onclick=()=>{S.items=$('itemsTa').value.split('\n').map(s=>s.trim()).filter(Boolean);save();idx=0;showCard()};
-const addImgs=files=>{for(const f of files)if(f.type.startsWith('image/'))imgs.push(URL.createObjectURL(f));idx=S.items.length;showCard();$('status').textContent=imgs.length+' pictures added (not saved after reload)'};
+// ---------- items ----------
+$('saveItems').onclick=()=>{S.items=$('itemsTa').value.split('\n').map(s=>s.trim()).filter(Boolean);save();idx=0;if(!lr)showCard()};
+const addImgs=files=>{for(const f of files)if(f.type.startsWith('image/'))imgs.push(URL.createObjectURL(f));idx=S.items.length;showCard();$('status').textContent=imgs.length+' pictures added (pictures are not saved)'};
 $('imgIn').onchange=e=>addImgs(e.target.files);
 const dr=$('drop');dr.ondragover=e=>{e.preventDefault();dr.classList.add('over')};dr.ondragleave=()=>dr.classList.remove('over');
 dr.ondrop=e=>{e.preventDefault();dr.classList.remove('over');addImgs(e.dataTransfer.files)};
 
-// ---- model tools ----
-$('exp').onclick=()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(S)],{type:'application/json'}));a.download='mind-reader-model.json';a.click()};
+// ---------- backup ----------
+$('exp').onclick=()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(DB)],{type:'application/json'}));
+  const d=new Date();a.download='mind-reader-backup-'+d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')+'.json';a.click()};
 $('impB').onclick=()=>$('impIn').click();
-$('impIn').onchange=async e=>{try{const s=JSON.parse(await e.target.files[0].text());if(!s.labels||!s.samples)throw 0;S=s;$('itemsTa').value=S.items.join('\n');commit();$('status').textContent='Model imported'}catch(_){$('status').textContent='That file is not a Mind reader model'}};
-$('reset').onclick=()=>$('resetC').hidden=false;$('resetN').onclick=()=>$('resetC').hidden=true;
-$('resetY').onclick=()=>{S.samples=[];S.recs=[];S.hist=[];$('resetC').hidden=true;$('lrnDots').innerHTML='';$('lrnTxt').textContent='No guesses yet.';commit()};
+$('impIn').onchange=async e=>{try{const s=JSON.parse(await e.target.files[0].text());
+  if(s&&s.sets){DB=s;for(const k in fresh)if(!DB.sets[k])DB.sets[k]=fresh[k]()}
+  else if(s&&s.labels&&s.samples){const num=s.labels.length===10&&s.labels.every(l=>/^\d$/.test(l.name));DB.sets[num?'numbers':'thoughts']=Object.assign(fresh[num?'numbers':'thoughts'](),s);DB.cur=num?'numbers':'thoughts'}
+  else throw 0;switchExp(DB.cur);$('status').textContent='Backup imported'}catch(_){$('status').textContent='That file is not a Mind reader backup'}e.target.value=''};
+$('reset').onclick=()=>{$('resetTxt').textContent='Delete everything recorded in '+EXP_NAMES[cur]+'? The other experiments stay.';$('resetC').hidden=false};$('resetN').onclick=()=>$('resetC').hidden=true;
+$('resetY').onclick=()=>{const keep=S.items,labels=S.labels;DB.sets[cur]=fresh[cur]();DB.sets[cur].items=keep;if(labels&&cur==='thoughts'){DB.sets[cur].labels=labels;DB.sets[cur].nid=Math.max(0,...labels.map(l=>l.id))+1}$('resetC').hidden=true;switchExp(cur)};
 
-prep();renderLabels();showLive();renderLearn();showCard();
+boot();
 }
 </script>
 </body></html>
