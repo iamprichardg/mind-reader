@@ -81,6 +81,21 @@ details summary{cursor:pointer;font-weight:600;min-height:32px}
 #onBadge{position:absolute;top:12px;left:12px;z-index:2}
 .stage.on{box-shadow:0 0 0 4px var(--acc)}
 .stage.rec{box-shadow:0 0 0 6px #ffb800}
+.hud{position:absolute;inset:0;z-index:3;display:flex;flex-direction:column;justify-content:space-between;align-items:center;gap:8px;padding:48px 10px 10px;pointer-events:none;text-align:center}
+.hud>*{pointer-events:auto;max-width:100%}
+#hudQ{background:#050b1dd9;color:#fff;font:700 clamp(17px,2.4vw,24px)/1.2 "Red Hat Display",sans-serif;padding:8px 14px;border-radius:12px}
+#hudQ:empty,#hudMsg:empty,#hudBig:empty{display:none}
+.hud .instr{position:static;transform:none}
+#hudMid{display:grid;gap:6px;justify-items:center}
+#hudMsg{color:#fff;background:#050b1dbf;padding:4px 12px;border-radius:99px;font-weight:600;font-size:15px}
+#hudBig{color:#fff;background:var(--acc);padding:6px 14px;border-radius:12px;font:700 clamp(20px,3vw,28px)/1.15 "Red Hat Display",sans-serif}
+#hudBtns{display:flex;flex-wrap:wrap;justify-content:center;gap:6px;width:100%}
+#hudBtns button{flex:1 1 auto;min-width:44px;box-shadow:0 2px 8px #0006;border:0}
+#hudBtns button.yes,.btns button.yes{background:var(--ok);color:#fff}
+#hudBtns button.pri{background:var(--acc);color:#fff}
+#hudBtns.digits button{flex:1 0 17%;padding:8px 0;font-size:18px}
+#selftest{font-size:15px;margin:10px 0 0}#selftest b{color:var(--acc);font:700 22px/1 "Red Hat Display",sans-serif}
+@media(max-width:860px){body.hudon .stage{height:52vh}body.hudon .cardPanel{display:none}}
 @keyframes pulse{50%{opacity:.25}}
 @media(prefers-reduced-motion:reduce){.fill{transition:none}.camstate.on i{animation:none}}
 </style></head><body>
@@ -88,17 +103,18 @@ details summary{cursor:pointer;font-weight:600;min-height:32px}
 <main>
 <section class="panel" id="camP">
   <div class="stage" id="stage"><span class="camstate on" id="onBadge" hidden><i></i><span>Camera on</span></span><video id="v" autoplay muted playsinline></video><canvas id="ov"></canvas>
+    <div class="hud" id="hud" hidden><div id="hudTop" style="display:grid;gap:6px;justify-items:center"><span class="instr" id="hudInstr" hidden></span><div id="hudQ"></div></div><div id="hudMid"><div id="hudBig"></div><div id="hudMsg"></div></div><div id="hudBtns"></div></div>
     <div id="camMsg"><div>It watches your face, never sends it anywhere. Everything runs on this device.</div><button class="pri" id="start">Start camera</button></div>
   </div>
   <div class="live" id="liveBox"><h3>I think you're thinking</h3><div id="guess">Teach me first</div><div id="bars"></div></div>
-  <div class="tells" id="tellBox" hidden><h3>Your tells so far</h3><p class="small" id="tellNote">After 3 truths and 3 lies, this shows what your face does differently when you lie.</p><ul id="tellList"></ul></div>
+  <div class="tells" id="tellBox" hidden><h3>Your tells so far</h3><p class="small" id="tellNote">After 3 truths and 3 lies, this shows what your face does differently when you lie.</p><ul id="tellList"></ul><p id="selftest"></p></div>
   <div class="learn"><h3>How well it's learning</h3><div id="lrnTxt" class="small">No guesses yet.</div><div id="lrnDots"></div></div>
   <div class="raw"><h3>What your face is doing</h3><div id="raw"></div></div>
 </section>
 <section class="side">
   <div class="tabs exps"><button data-exp="thoughts">Thoughts</button><button data-exp="numbers">Numbers</button><button data-exp="lies">Lie detector</button></div>
   <div class="tabs" id="modeTabs"><button id="tTeach" class="on">Teach</button><button id="tGuess">Guess</button></div>
-  <div class="panel">
+  <div class="panel cardPanel">
     <div class="card"><span class="instr" id="instr" hidden></span><div id="cardTxt"></div><img id="cardImg" alt="" hidden></div>
     <div class="row"><button id="prev">Previous</button><button id="next">Next</button></div>
   </div>
@@ -125,6 +141,8 @@ details summary{cursor:pointer;font-weight:600;min-height:32px}
     <div class="btns" id="lieAns"></div>
     <div class="btns"><button class="pri" id="lieGo">Start</button></div>
     <div class="counts"><span><b id="cT">0</b> truths</span><span><b id="cL">0</b> lies</span></div>
+    <label class="auto"><input type="checkbox" id="micT" checked> Use my voice too: how fast I start answering and my voice pitch</label>
+    <p class="small">The question, the instruction and the buttons now show right on the camera, so you don't need to scroll. Nothing is recorded as sound, only a few numbers like pitch and timing.</p>
     <label class="auto voiceL" hidden><input type="checkbox" class="voiceT"> Answer by voice (say "truth" or "lie")</label>
   </div>
   <div class="panel">
@@ -188,8 +206,9 @@ function switchExp(k){
   $$('.exps button').forEach(b=>b.classList.toggle('on',b.dataset.exp===k));
   const lie=k==='lies';$('modeTabs').hidden=lie;$('lieP').hidden=!lie;$('liveBox').hidden=lie;$('tellBox').hidden=!lie;$('instr').hidden=true;
   $('itemsSum').textContent=lie?'Questions it asks':'Things to look at';$('drop').hidden=lie;$('itemsTa').value=S.items.join('\n');
-  if(lie){$('teachP').hidden=true;$('guessP').hidden=true;lieUI()}else setMode(k==='numbers'?'guess':mode,true);
-  prep();renderLabels();showLive();renderLearn();renderTells();showCard();save();
+  if(lie){$('teachP').hidden=true;$('guessP').hidden=true}else setMode(k==='numbers'?'guess':mode,true);
+  prep();retrain();if(lie)$('micT').checked=S.mic!==false;renderLabels();showLive();renderLearn();renderTells();showCard();save();
+  if(lie)lieIdle();else if(mode==='teach')hud(null);
 }
 $$('.exps button').forEach(b=>b.onclick=()=>{if(b.dataset.exp!==cur)switchExp(b.dataset.exp)});
 
@@ -197,7 +216,7 @@ $$('.exps button').forEach(b=>b.onclick=()=>{if(b.dataset.exp!==cur)switchExp(b.
 function deck(){return [...S.items.map(v=>({t:'txt',v})),...(cur==='thoughts'?imgs.map(v=>({t:'img',v})):[])]}
 function showCard(){const d=deck();if(!d.length){$('cardTxt').textContent='Add some items below';return}idx=((idx%d.length)+d.length)%d.length;const c=d[idx];
   $('cardImg').hidden=c.t!=='img';if(c.t==='img')$('cardImg').src=c.v;$('cardTxt').textContent=c.t==='txt'?c.v:'';
-  if(cur!=='lies'&&mode==='guess')startTrial();}
+  if(cur!=='lies'&&mode==='guess')startTrial();else if(cur==='lies'&&!lr&&!lieAuto&&$('lieMsg'))hud({q:$('cardTxt').textContent,msg:$('lieMsg').textContent,btns:[{t:'Start',c:'pri',fn:lieGoClick}]});}
 $('next').onclick=()=>{idx++;if(cur==='lies'){if(!lr)showCard()}else showCard()};$('prev').onclick=()=>{idx--;if(cur==='lies'){if(!lr)showCard()}else showCard()};
 
 // ---------- face features ----------
@@ -227,7 +246,10 @@ function predict(f){
 }
 const sumScores=list=>{const o={};S.labels.forEach(l=>o[l.id]=0);for(const s of list)for(const id in s)o[id]=(o[id]||0)+s[id]/list.length;return o};
 
-// ---------- lie detector model (whole-answer features) ----------
+// ---------- lie detector model ----------
+// Built on deception research: cues are weak and differ per person, so it compares you with your own
+// baseline (DePaulo et al. 2003), watches for fewer blinks while lying and a burst of blinks right after
+// (Leal & Vrij 2008), and listens for a slower start and a higher voice.
 const P=(f,i)=>[f[7+2*i],f[8+2*i]],dst=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1]);
 const ear=(f,o)=>(dst(P(f,o+1),P(f,o+5))+dst(P(f,o+2),P(f,o+4)))/(2*dst(P(f,o),P(f,o+3))||1);
 const signals=f=>[...f.slice(0,7),(ear(f,36)+ear(f,42))/2,dst(P(f,62),P(f,66)),P(f,30)[0],P(f,30)[1],(P(f,19)[1]+P(f,24)[1])/2];
@@ -239,24 +261,63 @@ function clipFeat(frames){const s=frames.map(signals),n=s.length,D=s[0].length,m
   const e=s.map(r=>r[7]),med=[...e].sort((a,b)=>a-b)[n>>1];let bl=0,cl=false;for(const v of e){if(!cl&&v<med*0.75){bl++;cl=true}else if(v>=med*0.9)cl=false}
   let mv=0;for(let i=1;i<n;i++)mv+=Math.hypot(s[i][9]-s[i-1][9],s[i][10]-s[i-1][10]);
   return [...m,...sd,bl/n*10,mv/n].map(v=>Math.round(v*10000)/10000)}
-function lieModel(){
-  const c=S.clips.filter(x=>x.frames&&x.frames.length>=5);
-  if(c.filter(x=>x.l==='t').length<3||c.filter(x=>x.l==='l').length<3)return null;
-  const X=c.map(x=>x.cf||(x.cf=clipFeat(x.frames))),n=X.length,D=X[0].length,m=new Array(D).fill(0),sd=new Array(D).fill(0);
-  X.forEach(r=>r.forEach((v,i)=>m[i]+=v/n));X.forEach(r=>r.forEach((v,i)=>sd[i]+=(v-m[i])**2/n));
-  const s2=sd.map(v=>Math.sqrt(v)+1e-4),zz=r=>r.map((v,i)=>(v-m[i])/s2[i]);
-  return {zz,X:X.map(zz),y:c.map(x=>x.l)};
+function blinkRate(fr){if(!fr||fr.length<4)return null;const e=fr.map(f=>(ear(f,36)+ear(f,42))/2),n=e.length,med=[...e].sort((a,b)=>a-b)[n>>1];
+  let bl=0,cl=false;for(const v of e){if(!cl&&v<med*0.75){bl++;cl=true}else if(v>=med*0.9)cl=false}return bl/n*10}
+function clipVec(c){
+  const a=c.cf||(c.cf=clipFeat(c.frames));
+  const b=c.base&&c.base.length>=4?(c.bf||(c.bf=clipFeat(c.base))):null;
+  const during=blinkRate(c.frames),after=blinkRate(c.post),v=c.voice||{},nz=x=>x==null?null:x;
+  return [...a,...(b?a.map((x,i)=>x-b[i]):a.map(()=>null)),after,after!=null&&during!=null?after-during:null,nz(v.onset),nz(v.talk),nz(v.loud),nz(v.pitch),nz(v.pitchSd)];
 }
-function lieGuess(frames){const M=lieModel();if(!M||frames.length<5)return null;const q=M.zz(clipFeat(frames));
-  const ds=M.X.map((x,j)=>{let d=0;for(let i=0;i<q.length;i++)d+=(q[i]-x[i])**2;return [Math.sqrt(d/q.length),M.y[j]]}).sort((a,b)=>a[0]-b[0]);
-  const k=Math.min(7,ds.length);let l=0,t=0;for(let i=0;i<k;i++){const w=1/(ds[i][0]+0.3);ds[i][1]==='l'?l+=w:t+=w}return l/(l+t)}
-function renderTells(){if(cur!=='lies')return;const M=lieModel();const ul=$('tellList');ul.innerHTML='';
-  if(!M){$('tellNote').hidden=false;return}$('tellNote').hidden=true;
-  const D=M.X[0].length,d=[];for(let j=0;j<D;j++){let a=0,na=0,b=0,nb=0;M.X.forEach((r,i)=>{if(M.y[i]==='l'){a+=r[j];na++}else{b+=r[j];nb++}});d.push([a/na-b/nb,j])}
-  d.sort((x,y)=>Math.abs(y[0])-Math.abs(x[0]));
-  for(const [v,j] of d.slice(0,4)){const li=document.createElement('li');const str=Math.abs(v)>1?'strong':Math.abs(v)>0.5?'clear':'slight';
-    li.textContent='When you lie: '+(v>0?'more ':'less ')+CF[j]+' ('+str+')';ul.appendChild(li)}
-  const li=document.createElement('li');li.className='small';li.textContent='Based on '+M.y.length+' answers. Early on these change a lot.';ul.appendChild(li)}
+const TELL=[...CF.map(n=>['more '+n,'less '+n]),...CF.map(n=>['more '+n+' than just before you answer','less '+n+' than just before you answer']),
+  ['more blinking right after you answer','less blinking right after you answer'],['a burst of blinks after answering','fewer blinks after answering than during'],
+  ['a longer pause before you start talking','a quicker start talking'],['more talking','less talking'],['a louder voice','a quieter voice'],['a higher voice','a lower voice'],['a shakier pitch','a steadier pitch']];
+function buildModel(clips){
+  const T=clips.filter(c=>c.l==='t').length,L=clips.length-T;if(T<3||L<3)return null;
+  const R=clips.map(clipVec),D=R[0].length,m=[],sd=[];
+  for(let j=0;j<D;j++){const col=R.map(r=>r[j]).filter(v=>v!=null&&isFinite(v));if(col.length<4){m.push(0);sd.push(0);continue}
+    const mu=col.reduce((a,b)=>a+b,0)/col.length;m.push(mu);sd.push(Math.sqrt(col.reduce((a,b)=>a+(b-mu)**2,0)/col.length))}
+  const zz=r=>r.map((v,j)=>sd[j]>1e-6&&v!=null&&isFinite(v)?(v-m[j])/sd[j]:0);
+  const X=R.map(zz),y=clips.map(c=>c.l),eff=[];
+  for(let j=0;j<D;j++){if(!(sd[j]>1e-6))continue;let a=0,na=0,b=0,nb=0;X.forEach((r,i)=>{if(y[i]==='l'){a+=r[j];na++}else{b+=r[j];nb++}});eff.push([a/na-b/nb,j,a/na,b/nb])}
+  const K=Math.min(8,3+Math.floor(clips.length/6));
+  return {zz,sel:eff.sort((p,q)=>Math.abs(q[0])-Math.abs(p[0])).slice(0,K),n:clips.length};
+}
+function scoreWith(M,vec){const z=M.zz(vec);let dl=0,dt=0,w=0;for(const [e,j,ml,mt] of M.sel){const a=Math.abs(e);dl+=a*(z[j]-ml)**2;dt+=a*(z[j]-mt)**2;w+=a}
+  w=w||1;return 1/(1+Math.exp(Math.max(-30,Math.min(30,(dl-dt)/w))))}
+let MODEL=null,SELF=null;
+function retrain(){MODEL=null;SELF=null;if(cur!=='lies')return;const c=S.clips.filter(x=>x.frames&&x.frames.length>=5&&x.l);MODEL=buildModel(c);
+  if(MODEL&&c.length>=8){const use=c.slice(-300);let hit=0,tot=0;for(let i=0;i<use.length;i++){const M=buildModel(use.filter((_,k)=>k!==i));if(!M)continue;tot++;if((scoreWith(M,clipVec(use[i]))>0.5?'l':'t')===use[i].l)hit++}if(tot)SELF={hit,tot}}}
+const lieGuess=c=>MODEL?scoreWith(MODEL,clipVec(c)):null;
+function renderTells(){if(cur!=='lies')return;const ul=$('tellList');ul.innerHTML='';$('selftest').textContent='';
+  if(!MODEL){$('tellNote').hidden=false;return}$('tellNote').hidden=true;
+  for(const [e,j] of MODEL.sel.slice(0,5)){const li=document.createElement('li'),s=Math.abs(e)>1?'strong':Math.abs(e)>0.5?'clear':'slight';li.textContent='When you lie: '+TELL[j][e>0?0:1]+' ('+s+')';ul.appendChild(li)}
+  const li=document.createElement('li');li.className='small';li.textContent='Based on '+MODEL.n+' answers. These change a lot until you have 40 or more.';ul.appendChild(li);
+  if(SELF){$('selftest').innerHTML='Honest self-test: <b></b> <span></span>';const sp=$('selftest').querySelectorAll('b,span');sp[0].textContent=Math.round(SELF.hit/SELF.tot*100)+'%';
+    sp[1].textContent='('+SELF.hit+' of '+SELF.tot+' past answers caught when each one was hidden from it while learning). 50% means it found nothing.'}}
+
+// ---------- microphone cues ----------
+let audio=null;
+const useMic=()=>$('micT').checked;
+async function ensureMic(){if(audio||!useMic())return audio;try{
+  const st=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:false}});
+  const ctx=new (window.AudioContext||window.webkitAudioContext)();await ctx.resume();const an=ctx.createAnalyser();an.fftSize=2048;ctx.createMediaStreamSource(st).connect(an);
+  audio={ctx,an,buf:new Float32Array(2048),st};return audio}catch(e){$('status').textContent='No microphone, so voice cues are off';$('micT').checked=false;S.mic=false;return null}}
+function pitchOf(b,sr){const lo=Math.floor(sr/400),hi=Math.floor(sr/70);let best=0,bl=-1,e=0;for(let i=0;i<b.length;i+=2)e+=b[i]*b[i];
+  for(let l=lo;l<=hi;l++){let s=0;for(let i=0;i<b.length-l;i+=2)s+=b[i]*b[i+l];if(s>best){best=s;bl=l}}return bl>0&&best>0.3*e?sr/bl:null}
+function audioTick(my){const a=audio;if(!a||!useMic())return;a.an.getFloatTimeDomainData(a.buf);let s=0;for(const v of a.buf)s+=v*v;const r=Math.sqrt(s/a.buf.length);
+  if(my.phase==='read')my.noise.push(r);else if(my.phase==='answer')my.aud.push([(performance.now()-my.ansT)/1000,r,r>0.01?pitchOf(a.buf,a.ctx.sampleRate):null])}
+function voiceFeat(my){if(!my.aud.length)return null;const med=a=>{const s=[...a].sort((x,y)=>x-y);return s[s.length>>1]};
+  const nf=my.noise.length?med(my.noise):0.005,thr=Math.max(nf*3,0.015),on=my.aud.filter(x=>x[1]>thr);if(!on.length)return {onset:null,talk:0,loud:null,pitch:null,pitchSd:null};
+  const p=on.map(x=>x[2]).filter(x=>x),pm=p.length?med(p):null,psd=p.length>2?Math.sqrt(p.reduce((a,b)=>a+(b-pm)**2,0)/p.length):null;
+  const r=x=>x==null?null:Math.round(x*1000)/1000;
+  return {onset:r(on[0][0]),talk:r(on.length/my.aud.length),loud:r(on.reduce((a,b)=>a+b[1],0)/on.length/(nf||0.005)),pitch:r(pm),pitchSd:r(psd)}}
+
+// ---------- on-camera controls ----------
+function hud(o){const h=$('hud'),on=!!o&&running;document.body.classList.toggle('hudon',on);h.hidden=!on;if(!on)return;
+  $('hudQ').textContent=o.q||'';const ins=$('hudInstr');ins.hidden=!o.instr;ins.textContent=o.instr||'';ins.className='instr'+(o.ic?' '+o.ic:'');
+  $('hudBig').textContent=o.big||'';$('hudMsg').textContent=o.msg||'';
+  const bt=$('hudBtns');bt.className=o.digits?'digits':'';bt.innerHTML='';(o.btns||[]).forEach(b=>{const e=document.createElement('button');e.textContent=b.t;if(b.c)e.className=b.c;e.onclick=b.fn;bt.appendChild(e)})}
 
 // ---------- rendering ----------
 function bars(el,rows,top){el.innerHTML=rows.map(()=>'<div class="bar"><span></span><div class="track"><div class="fill"></div></div><b></b></div>').join('');
@@ -282,7 +343,7 @@ function renderLearn(){const h=S.hist||[];if(!h.length){$('lrnTxt').textContent=
   const sp=$('lrnTxt').querySelectorAll('b,span');sp[0].textContent=Math.round(r/last.length*100)+'%';sp[1].textContent=last.length;sp[2].textContent=ch+'%';
   sp[3].textContent=h.reduce((a,b)=>a+b,0)+' of '+h.length;
   $('lrnDots').innerHTML=h.slice(-80).map(v=>v?'<i class="h"></i>':'<i></i>').join('')}
-function commit(){prep();save();renderLabels();recent=[];showLive();renderLearn();renderTells();if(cur!=='lies'&&mode==='guess')renderFix()}
+function commit(){prep();retrain();save();renderLabels();recent=[];showLive();renderLearn();renderTells();if(cur!=='lies'&&mode==='guess')renderFix()}
 
 // ---------- teach ----------
 function record(id,btn){
@@ -299,21 +360,21 @@ function record(id,btn){
 $('addF').onsubmit=e=>{e.preventDefault();const v=$('newL').value.trim();if(!v||cur==='lies')return;S.labels.push({id:S.nid++,name:v});$('newL').value='';commit()};
 
 // ---------- guess (thoughts / numbers) ----------
-function setMode(m,quiet){mode=m;$('tTeach').classList.toggle('on',m==='teach');$('tGuess').classList.toggle('on',m==='guess');$('teachP').hidden=m!=='teach';$('guessP').hidden=m!=='guess';trial=null;if(!quiet&&m==='guess'){idx++;showCard()}}
+function setMode(m,quiet){mode=m;$('tTeach').classList.toggle('on',m==='teach');$('tGuess').classList.toggle('on',m==='guess');$('teachP').hidden=m!=='teach';$('guessP').hidden=m!=='guess';trial=null;if(m==='teach')hud(null);if(!quiet&&m==='guess'){idx++;showCard()}}
 $('tTeach').onclick=()=>setMode('teach');$('tGuess').onclick=()=>setMode('guess');
 function startTrial(){
   $('gBig').textContent='';$('fix').innerHTML='';
   if(!running){$('gStatus').textContent='Start the camera first.';return}
   const my=trial={frames:[],scores:[],collecting:false,done:false,guess:null};
-  let left=4;$('gStatus').textContent='Think about it… 4';
-  const cd=setInterval(()=>{if(trial!==my||--left<=0)return clearInterval(cd);$('gStatus').textContent='Think about it… '+left},1000);
+  const Q=$('cardTxt').textContent||'Look at the picture';let left=4;$('gStatus').textContent='Think about it… 4';hud({q:Q,msg:'Think about it… 4'});
+  const cd=setInterval(()=>{if(trial!==my||--left<=0)return clearInterval(cd);$('gStatus').textContent='Think about it… '+left;hud({q:Q,msg:'Think about it… '+left})},1000);
   setTimeout(()=>{if(trial===my)my.collecting=true},800);
   setTimeout(()=>{if(trial!==my)return;my.collecting=false;my.done=true;
     if(my.frames.length<3){$('gStatus').textContent='I could not see your face. Trying again…';trial=null;setTimeout(()=>{if(cur!=='lies'&&mode==='guess'&&!trial)startTrial()},1500);return}
     if(my.scores.length){const sc=sumScores(my.scores);let best=S.labels[0];S.labels.forEach(l=>{if(sc[l.id]>sc[best.id])best=l});
       my.guess=best.id;$('gStatus').textContent='My guess:';$('gBig').textContent=best.name+' ('+Math.round(sc[best.id]*100)+'% sure)'}
     else{$('gStatus').textContent='Not enough data to guess yet.';$('gBig').textContent='Which one was it?'}
-    renderFix()},4000);
+    renderFix();hud({q:Q,big:$('gBig').textContent,msg:$('gStatus').textContent,digits:cur==='numbers',btns:S.labels.map(l=>({t:l.name,c:l.id===my.guess?'yes':'',fn:()=>answer(l.id)}))})},4000);
 }
 function renderFix(){const t=trial;if(!t||!t.done){$('fix').innerHTML='';return}
   $('fix').innerHTML=S.labels.map(()=>'<button></button>').join('');
@@ -321,47 +382,53 @@ function renderFix(){const t=trial;if(!t||!t.done){$('fix').innerHTML='';return}
 function answer(id){const t=trial;if(!t||!t.done)return;t.frames.forEach(f=>S.samples.push({id,f}));(S.recs=S.recs||[]).push(id);
   if(t.guess!=null)S.hist.push(id===t.guess?1:0);
   const name=(S.labels.find(l=>l.id===id)||{}).name;trial=null;commit();
-  $('gStatus').textContent='Got it: '+name+'. Learning… next round';$('gBig').textContent=t.guess==null?'':(id===t.guess?'I got it right':'I missed that one');$('fix').innerHTML='';
+  $('gStatus').textContent='Got it: '+name+'. Learning… next round';$('gBig').textContent=t.guess==null?'':(id===t.guess?'I got it right':'I missed that one');$('fix').innerHTML='';hud({q:$('cardTxt').textContent,big:$('gBig').textContent,msg:'Got it: '+name+'. Next round…'});
   setTimeout(()=>{if(cur!=='lies'&&mode==='guess'&&!trial){idx++;showCard()}},1400)}
 
 // ---------- lie detector rounds ----------
-const HINTS={coached:'For each question the app tells you to answer with the truth or a lie, half and half. Answer out loud. It learns your tells by itself, no tapping needed.',
-  free:'The real test. You secretly decide to lie or tell the truth, answer out loud, and it guesses. Then you tell it what you did.'};
-function lieUI(){$$('#lieModes button').forEach(b=>b.classList.toggle('on',b.dataset.m===lieMode));$('lieHint').textContent=HINTS[lieMode];
-  $('lieGo').textContent=lieAuto?'Pause':'Start';$('lieGo').hidden=!!(lr&&!lieAuto);}
-$$('#lieModes button').forEach(b=>b.onclick=()=>{if(lr)return;lieMode=b.dataset.m;lieAuto=false;lieUI()});
-$('lieGo').onclick=()=>{if(lieAuto){lieAuto=false;lieUI();if(!lr)$('lieMsg').textContent='Paused. Tap Start to go on.';return}
-  if(!running){$('lieMsg').textContent='Start the camera first.';return}lieAuto=lieMode==='coached';lieUI();if(!lr)lieStart()};
+const HINTS={coached:'Each question tells you to answer with the truth or a lie, 5 of each in every 10. Answer out loud. It learns your tells by itself, no tapping.',
+  free:'The real test. You secretly decide to lie or tell the truth, answer out loud, and it guesses. Then tap what you really did.'};
+function lieUI(){$$('#lieModes button').forEach(b=>b.classList.toggle('on',b.dataset.m===lieMode));$('lieHint').textContent=HINTS[lieMode];$('lieGo').textContent=lieAuto?'Pause':'Start'}
+function lieShow(o){$('lieMsg').textContent=o.msg||'';$('lieBig').textContent=o.big||'';const a=$('lieAns');a.innerHTML='';
+  (o.btns||[]).filter(b=>!b.hudOnly).forEach(b=>{const e=document.createElement('button');e.textContent=b.t;if(b.c)e.className=b.c;e.onclick=b.fn;a.appendChild(e)});
+  const ins=$('instr');ins.hidden=!o.instr;ins.textContent=o.instr||'';ins.className='instr'+(o.ic?' '+o.ic:'');
+  hud({q:$('cardTxt').textContent,instr:o.instr,ic:o.ic,msg:o.msg,big:o.big,btns:o.btns})}
+function lieIdle(msg){lieUI();lieShow({msg:msg||'Tap Start, then answer each question out loud.',btns:[{t:'Start',c:'pri',fn:lieGoClick,hudOnly:true}]})}
+const pauseBtn=()=>[{t:'Pause',fn:lieGoClick,hudOnly:true}];
+$$('#lieModes button').forEach(b=>b.onclick=()=>{if(lr)return;lieMode=b.dataset.m;lieAuto=false;lieIdle()});
+function lieGoClick(){if(lieAuto){lieAuto=false;lieUI();if(!lr)lieIdle('Paused. Tap Start to go on.');return}
+  if(!running){$('lieMsg').textContent='Start the camera first.';return}lieAuto=true;lieUI();ensureMic().finally(()=>{if(!lr)lieStart()})}
+$('lieGo').onclick=lieGoClick;
+$('micT').onchange=()=>{S.mic=$('micT').checked;save()};
 function lieStart(){
-  if(!running||cur!=='lies')return;
+  if(!running||cur!=='lies'||!lieAuto)return;
   const coached=lieMode==='coached';
   if(coached&&(!S.bag||!S.bag.length)){S.bag=['t','t','t','t','t','l','l','l','l','l'];for(let i=S.bag.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[S.bag[i],S.bag[j]]=[S.bag[j],S.bag[i]]}}
   const want=coached?S.bag.pop():null,q=$('cardTxt').textContent;
-  const my=lr={frames:[],collecting:false,want,q,done:false};$('lieAns').innerHTML='';$('lieBig').textContent='';lieUI();
-  const ins=$('instr');ins.hidden=false;ins.className='instr'+(coached?' '+want:'');ins.textContent=coached?(want==='t'?'Tell the TRUTH':'LIE'):'Truth or lie? You decide';
-  $('lieMsg').textContent='Read the question. Get ready…';
-  setTimeout(()=>{if(lr!==my)return;my.collecting=true;$('stage').classList.add('rec');
-    let left=4;$('lieMsg').textContent='Answer out loud now… 4';
-    const cd=setInterval(()=>{if(lr!==my||--left<=0)return clearInterval(cd);$('lieMsg').textContent='Answer out loud now… '+left},1000)},2200);
-  setTimeout(()=>{if(lr!==my)return;my.collecting=false;my.done=true;$('stage').classList.remove('rec');
-    if(my.frames.length<5){$('lieMsg').textContent='I could not see your face well. Same question again.';if(coached)S.bag.push(want);lr=null;$('instr').hidden=true;lieUI();if(lieAuto)setTimeout(lieStart,1800);return}
-    my.g=lieGuess(my.frames);
-    $('lieBig').textContent=my.g==null?'':'I think: '+(my.g>0.5?'LIE':'TRUTH')+' ('+Math.round(Math.max(my.g,1-my.g)*100)+'% sure)';
-    if(coached){$('lieMsg').textContent=my.g==null?'Recorded. It starts guessing after 3 truths and 3 lies.':'Recorded.';setTimeout(()=>lieFinish(want),900)}
-    else{$('lieMsg').textContent='What did you do?';$('lieAns').innerHTML='<button class="yes">It was the truth</button><button class="pri">It was a lie</button>';
-      $('lieAns').children[0].onclick=()=>lieFinish('t');$('lieAns').children[1].onclick=()=>lieFinish('l');}
-  },6200);
+  const my=lr={phase:'read',t0:performance.now(),base:[],frames:[],post:[],noise:[],aud:[],want,q,mode:lieMode};
+  const instr=coached?(want==='t'?'Tell the TRUTH':'LIE'):'Truth or lie? You decide',ic=coached?want:'';
+  lieShow({instr,ic,msg:'Read the question…',btns:pauseBtn()});
+  const at=setInterval(()=>{if(lr!==my||my.phase==='done')return clearInterval(at);audioTick(my)},50);
+  setTimeout(()=>{if(lr!==my)return;my.phase='answer';my.ansT=performance.now();$('stage').classList.add('rec');let left=4;
+    lieShow({instr,ic,msg:'Answer out loud now… 4',btns:pauseBtn()});
+    const cd=setInterval(()=>{if(lr!==my||my.phase!=='answer'||--left<=0)return clearInterval(cd);lieShow({instr,ic,msg:'Answer out loud now… '+left,btns:pauseBtn()})},1000)},2200);
+  setTimeout(()=>{if(lr!==my)return;my.phase='after';$('stage').classList.remove('rec');lieShow({instr,ic,msg:'Done. Keep looking at the camera…',btns:pauseBtn()})},6200);
+  setTimeout(()=>{if(lr!==my)return;my.phase='done';
+    if(my.frames.length<5){if(coached)S.bag.push(want);lr=null;if(lieAuto){lieShow({msg:'I could not see your face well. Trying again…',btns:pauseBtn()});setTimeout(lieStart,1800)}else lieIdle('I could not see your face well.');return}
+    const clip={q:my.q,t:Date.now(),frames:my.frames,base:my.base,post:my.post,voice:voiceFeat(my)};my.clip=clip;my.g=lieGuess(clip);
+    my.big=my.g==null?'':'I think: '+(my.g>0.5?'LIE':'TRUTH')+' ('+Math.round(Math.max(my.g,1-my.g)*100)+'% sure)';
+    if(coached){lieShow({instr,ic,big:my.big,msg:my.g==null?'Recorded. Guessing starts after 3 truths and 3 lies.':'Recorded.'});setTimeout(()=>lieFinish(want),1200)}
+    else lieShow({big:my.big,msg:'What did you really do?',btns:[{t:'Truth',c:'yes',fn:()=>lieFinish('t')},{t:'Lie',c:'pri',fn:()=>lieFinish('l')}]});
+  },7700);
 }
-function lieFinish(l){const my=lr;if(!my||!my.done)return;
-  const clip={l,q:my.q,t:Date.now(),frames:my.frames};clip.cf=clipFeat(my.frames);S.clips.push(clip);
-  let res='';if(my.g!=null){const hit=(my.g>0.5?'l':'t')===l;S.hist.push(hit?1:0);res=hit?' I got it right.':' I missed that one.'}
-  lr=null;$('lieAns').innerHTML='';$('instr').hidden=true;commit();
-  $('lieMsg').textContent='Saved: that was '+(l==='t'?'the truth':'a lie')+'.'+res+(lieAuto?' Next question…':'');
-  idx++;showCard();lieUI();if(lieAuto)setTimeout(()=>{if(lieAuto&&!lr)lieStart()},2200)}
+function lieFinish(l){const my=lr;if(!my||my.phase!=='done')return;const clip=my.clip;clip.l=l;clip.m=my.mode;S.clips.push(clip);
+  let res='',hit=null;if(my.g!=null){hit=(my.g>0.5?'l':'t')===l;S.hist.push(hit?1:0);res=hit?' I got it right.':' I missed that one.'}
+  lr=null;commit();const msg='That was '+(l==='t'?'the truth':'a lie')+'.'+res;idx++;showCard();
+  if(lieAuto){lieShow({big:hit==null?'':hit?'Got it right':'Missed it',msg:msg+' Next question…',btns:pauseBtn()});setTimeout(()=>{if(lieAuto&&!lr)lieStart()},2200)}else lieIdle(msg)}
 
 // ---------- keys and voice ----------
 const answerKey=k=>{
-  if(cur==='lies'){if(lr&&lr.done&&lieMode==='free'){if(k==='t'||k==='truth'||k==='true'){lieFinish('t');return true}if(k==='l'||k==='lie'||k==='lying'||k==='lied'){lieFinish('l');return true}}return false}
+  if(cur==='lies'){if(lr&&lr.phase==='done'&&lr.mode==='free'){if(k==='t'||k==='truth'||k==='true'){lieFinish('t');return true}if(k==='l'||k==='lie'||k==='lying'||k==='lied'){lieFinish('l');return true}}return false}
   if(!trial||!trial.done)return false;const l=S.labels.find(l=>l.name.trim().toLowerCase()===k)||(/^[1-9]$/.test(k)&&cur==='thoughts'?S.labels[+k-1]:null);if(l){answer(l.id);return true}return false};
 addEventListener('keydown',e=>{if(e.target.matches('input,textarea'))return;
   if(cur!=='lies'&&mode==='teach'){let i=S.labels.findIndex(l=>l.name===e.key);if(i<0&&/^[1-9]$/.test(e.key))i=+e.key-1;if(S.labels[i])record(S.labels[i].id,$('labels').children[i].children[0]);return}
@@ -382,11 +449,11 @@ function draw(det){const c=$('ov'),v=$('v');c.width=v.videoWidth;c.height=v.vide
 async function loop(){
   if(!running)return;
   try{const det=await faceapi.detectSingleFace($('v'),opts).withFaceLandmarks().withFaceExpressions();if(!running)return;draw(det);
-    if(det){const f=feat(det);if(recording)recording.frames.push(f);if(lr&&lr.collecting)lr.frames.push(f);
+    if(det){const f=feat(det);if(recording)recording.frames.push(f);if(lr){if(lr.phase==='read'&&performance.now()-lr.t0>600)lr.base.push(f);else if(lr.phase==='answer')lr.frames.push(f);else if(lr.phase==='after')lr.post.push(f)}
       const p=cur==='lies'?null:predict(f);
       if(trial&&trial.collecting){trial.frames.push(f);if(p)trial.scores.push(p)}
       if(p){recent.push(p);if(recent.length>8)recent.shift()}showLive();
-      bars($('raw'),EX.map(k=>[k,det.expressions[k]]),-1);if(!/^Heard/.test($('status').textContent)||Math.random()<0.02)$('status').textContent=recording||(lr&&lr.collecting)?'Recording…':'Face found';
+      bars($('raw'),EX.map(k=>[k,det.expressions[k]]),-1);if(!/^Heard/.test($('status').textContent)||Math.random()<0.02)$('status').textContent=recording||(lr&&lr.phase==='answer')?'Recording…':'Face found';
     }else $('status').textContent='No face in view';
   }catch(e){$('status').textContent='Detection error: '+e.message}
   setTimeout(loop,40);
@@ -401,12 +468,12 @@ $('start').onclick=async()=>{
     opts=new faceapi.TinyFaceDetectorOptions({inputSize:320,scoreThreshold:0.45});
     $('status').textContent='Asking for camera…';
     const st=await navigator.mediaDevices.getUserMedia({video:{width:640,height:480,facingMode:'user'},audio:false});
-    $('v').srcObject=st;await $('v').play();$('camMsg').hidden=true;running=true;camUI(true);loop();if(cur!=='lies'&&mode==='guess')startTrial();
+    $('v').srcObject=st;await $('v').play();$('camMsg').hidden=true;running=true;camUI(true);loop();if(cur!=='lies'&&mode==='guess')startTrial();else if(cur==='lies')lieIdle();
     st.getVideoTracks()[0].onended=()=>stopCam();
   }catch(e){b.disabled=false;$('status').textContent='Could not start: '+e.message}
 };
 function stopCam(){running=false;recording=null;trial=null;lr=null;lieAuto=false;const st=$('v').srcObject;if(st)st.getTracks().forEach(t=>t.stop());$('v').srcObject=null;
-  const c=$('ov');c.getContext('2d').clearRect(0,0,c.width,c.height);$('camMsg').hidden=false;$('start').disabled=false;$('instr').hidden=true;$('stage').classList.remove('rec');camUI(false);if(cur==='lies')lieUI();$('status').textContent='Camera is off';}
+  const c=$('ov');c.getContext('2d').clearRect(0,0,c.width,c.height);$('camMsg').hidden=false;$('start').disabled=false;$('instr').hidden=true;$('stage').classList.remove('rec');hud(null);camUI(false);if(cur==='lies')lieUI();$('status').textContent='Camera is off';}
 $('stop').onclick=stopCam;
 
 // ---------- items ----------
